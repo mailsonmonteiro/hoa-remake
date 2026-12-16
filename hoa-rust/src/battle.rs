@@ -1,0 +1,895 @@
+//! One stage: the board, units, slimes, the hand and Arcana.
+//! Nothing here draws; main.rs and draw.rs read this state.
+//! Rules follow the balancing file hoa-source/hoa_balance.yaml (the original
+//! taxonomy with the remake's changes marked REMAKE).
+
+use crate::data::*;
+use crate::map::*;
+use crate::rng::Rng;
+use macroquad::prelude::{Vec2, vec2};
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum UnitKind {
+    Summoner,
+    Hero(CardKind),
+}
+
+#[derive(Clone, Debug)]
+pub struct Unit {
+    pub id: u32,
+    pub kind: UnitKind,
+    pub pos: Vec2,
+    pub hp: f32,
+    pub max_hp: f32,
+    pub dmg: f32,
+    /// CD_Max in seconds.
+    pub delay: f32,
+    pub range: f32,
+    pub regen: f32,
+    pub hit_frame: f32,
+    /// CD: counts down between attacks.
+    pub cooldown: f32,
+    /// Seconds into the attack animation, while attacking.
+    pub anim: Option<f32>,
+    hit_done: bool,
+    pub target: Option<u32>,
+    pub ring: Option<usize>,
+    pub work_timer: f32,
+    regen_timer: f32,
+    /// Curse cards on this unit; each hit lowers the target's resistance by 0.5 per card.
+    pub curse_stacks: u32,
+    pub flash: f32,
+    pub facing: Vec2,
+    pub buffs: Vec<CardKind>,
+}
+
+impl Unit {
+    pub fn radius(&self) -> f32 {
+        match self.kind {
+            UnitKind::Summoner => 15.0,
+            UnitKind::Hero(_) => 12.0,
+        }
+    }
+    pub fn is_summoner(&self) -> bool {
+        self.kind == UnitKind::Summoner
+    }
+    pub fn is_worker(&self) -> bool {
+        self.kind == UnitKind::Hero(CardKind::Cleric)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Enemy {
+    pub id: u32,
+    pub kind: EnemyKind,
+    pub pos: Vec2,
+    pub hp: f32,
+    pub max_hp: f32,
+    pub cooldown: f32,
+    /// RES_BONUS: Curse makes it negative, so the slime takes more damage.
+    pub res_bonus: f32,
+    /// Distance walked so far (heroes shoot the one that has come farthest).
+    pub travelled: f32,
+    pub target: Option<u32>,
+    pub flash: f32,
+    pub phase: f32,
+    pub attacking: bool,
+}
+
+impl Enemy {
+    pub fn radius(&self) -> f32 {
+        self.kind.stats().radius
+    }
+    pub fn cursed(&self) -> bool {
+        self.res_bonus < 0.0
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum ProjKind {
+    Arrow,
+}
+
+#[derive(Clone, Debug)]
+pub struct Projectile {
+    pub kind: ProjKind,
+    pub pos: Vec2,
+    pub dir: Vec2,
+    pub speed: f32,
+    pub dmg: f32,
+    pub target: u32,
+    pub curse: u32,
+    pub done: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum EffectKind {
+    Slash,
+    Pentagram,
+    CurseArea,
+    Thunder,
+    Heal,
+    Buff(CardKind),
+    Puff(f32),
+    Text(String),
+    Sacrifice,
+    Summon,
+}
+
+#[derive(Clone, Debug)]
+pub struct Effect {
+    pub kind: EffectKind,
+    pub pos: Vec2,
+    pub t: f32,
+    pub dur: f32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Outcome {
+    Won,
+    Lost,
+}
+
+#[derive(Clone, Debug)]
+pub struct Ring {
+    pub pos: Vec2,
+    pub arcana: i32,
+}
+
+/// A spawner row that has been called and is still spawning.
+#[derive(Clone, Debug)]
+struct ActiveRow {
+    monster: EnemyKind,
+    left: u16,
+    interval: f32,
+    cd: f32,
+}
+
+pub struct Battle {
+    pub units: Vec<Unit>,
+    pub enemies: Vec<Enemy>,
+    pub projectiles: Vec<Projectile>,
+    pub effects: Vec<Effect>,
+    pub rings: Vec<Ring>,
+    pub arcana: i32,
+    pub hand: Vec<Card>,
+    pub deck: Vec<Card>,
+    pub draw_timer: f32,
+    /// Number of waves picked for this stage (one per tier).
+    pub wave_count: usize,
+    /// Every spawner row of the picked waves, in order, tagged with its wave.
+    rows: Vec<(usize, Row)>,
+    pub next_row: usize,
+    /// Seconds until the next row is called.
+    pub call_next: f32,
+    active: Vec<ActiveRow>,
+    /// The game is frozen until the player starts the first wave.
+    pub started: bool,
+    pub total_enemies: usize,
+    pub spawned: usize,
+    pub kills: usize,
+    pub arcana_spent: i32,
+    pub grid: Grid,
+    pub obstacles: Vec<Obstacle>,
+    /// One path field per unit (units never move).
+    flows: Vec<(u32, Vec<f32>)>,
+    pub outcome: Option<Outcome>,
+    rng: Rng,
+    next_id: u32,
+    pub time: f32,
+}
+
+impl Battle {
+    pub fn new(deck: &[Card], tiers: &[u32], challenge: u32, seed: u64) -> Self {
+        let mut rng = Rng::new(seed);
+        let mut deck: Vec<Card> = deck.to_vec();
+        for c in deck.iter_mut() {
+            if c.kind == CardKind::Thunder {
+                c.charges = 3;
+            }
+        }
+        rng.shuffle(&mut deck[..]);
+        let hand = opening_hand(&mut deck);
+        let rings: Vec<Ring> = rings().iter().map(|&pos| Ring { pos, arcana: RING_ARCANA }).collect();
+        let rows = pick_waves(tiers, challenge, &mut rng);
+        let total_enemies = rows.iter().map(|(_, r)| r.count as usize).sum();
+        let obstacles = obstacles();
+        let grid = Grid::new(&obstacles);
+        let mut b = Battle {
+            units: Vec::new(),
+            enemies: Vec::new(),
+            projectiles: Vec::new(),
+            effects: Vec::new(),
+            rings,
+            arcana: STARTING_ARCANA,
+            hand,
+            deck,
+            draw_timer: DRAW_EVERY,
+            wave_count: tiers.len(),
+            rows,
+            next_row: 0,
+            call_next: 0.0,
+            active: Vec::new(),
+            started: false,
+            total_enemies,
+            spawned: 0,
+            kills: 0,
+            arcana_spent: 0,
+            grid,
+            obstacles,
+            flows: Vec::new(),
+            outcome: None,
+            rng,
+            next_id: 1,
+            time: 0.0,
+        };
+        let pos = b.rings[0].pos;
+        b.add_unit(UnitKind::Summoner, pos, SUMMONER, Some(0));
+        // The Summoner starts with a full cooldown; summoned heroes start at 0.
+        b.units[0].cooldown = SUMMONER.delay;
+        b
+    }
+
+    fn new_id(&mut self) -> u32 {
+        self.next_id += 1;
+        self.next_id
+    }
+
+    fn add_unit(&mut self, kind: UnitKind, pos: Vec2, s: HeroStats, ring: Option<usize>) {
+        let id = self.new_id();
+        let work = match kind {
+            UnitKind::Hero(CardKind::Cleric) => s.delay,
+            _ => 5.0,
+        };
+        self.units.push(Unit {
+            id,
+            kind,
+            pos,
+            hp: s.hp,
+            max_hp: s.hp,
+            dmg: s.dmg,
+            delay: s.delay,
+            range: s.range,
+            regen: s.regen,
+            hit_frame: s.hit_frame,
+            cooldown: 0.0,
+            anim: None,
+            hit_done: false,
+            target: None,
+            ring,
+            work_timer: work,
+            regen_timer: 1.0,
+            curse_stacks: 0,
+            flash: 0.0,
+            facing: vec2(0.0, 1.0),
+            buffs: Vec::new(),
+        });
+        let field = self.grid.flow_field(pos);
+        self.flows.push((id, field));
+    }
+
+    pub fn summoner(&self) -> Option<&Unit> {
+        self.units.iter().find(|u| u.is_summoner())
+    }
+
+    pub fn waves_total(&self) -> usize {
+        self.wave_count
+    }
+
+    /// Which wave the last called row belongs to (1-based, 0 before the start).
+    pub fn current_wave(&self) -> usize {
+        if self.next_row == 0 { 0 } else { self.rows[self.next_row - 1].0 + 1 }
+    }
+
+    pub fn rows_left(&self) -> usize {
+        self.rows.len() - self.next_row
+    }
+
+    pub fn ring_arcana_left(&self) -> i32 {
+        self.rings.iter().map(|r| r.arcana).sum()
+    }
+
+    pub fn ring_occupied(&self, i: usize) -> bool {
+        let p = self.rings[i].pos;
+        self.units.iter().any(|u| u.ring == Some(i) || persp_gap(u.pos, p) < MIN_UNIT_GAP)
+    }
+
+    pub fn fx(&mut self, kind: EffectKind, pos: Vec2, dur: f32) {
+        self.effects.push(Effect { kind, pos, t: 0.0, dur });
+    }
+
+    /// The "next wave" button: the game runs from here, and row 1 starts at once.
+    pub fn start(&mut self) {
+        if !self.started {
+            self.started = true;
+            self.call_next = 0.0;
+        }
+    }
+
+    // ---------------------------------------------------------------- cards
+
+    /// Where a hero card would land, or why it can't.
+    pub fn hero_spot(&self, card: &Card, pos: Vec2) -> Result<Vec2, &'static str> {
+        if card.kind == CardKind::Cleric {
+            for (i, r) in self.rings.iter().enumerate() {
+                let d = pos - r.pos;
+                if d.x.abs() <= RING_HALF.x && d.y.abs() <= RING_HALF.y {
+                    if self.ring_occupied(i) {
+                        return Err("That ring is taken");
+                    }
+                    return Ok(r.pos);
+                }
+            }
+            return Err("A Cleric must stand on an empty golden ring");
+        }
+        if pos.y >= FIELD_H || pos.y < 0.0 || pos.x < 0.0 || pos.x >= FIELD_W {
+            return Err("Place heroes on the field");
+        }
+        if self.obstacles.iter().any(|o| o.contains(pos)) {
+            return Err("Can't place there");
+        }
+        if self.units.iter().any(|u| persp_gap(u.pos, pos) < MIN_UNIT_GAP) {
+            return Err("Too close to another unit");
+        }
+        Ok(pos)
+    }
+
+    /// The unit a weapon spell would hit (any unit, the Summoner too).
+    pub fn spell_target(&self, pos: Vec2) -> Option<usize> {
+        let mut best = None;
+        let mut bd = 26.0;
+        for (i, u) in self.units.iter().enumerate() {
+            let d = u.pos.distance(pos);
+            if d < bd {
+                bd = d;
+                best = Some(i);
+            }
+        }
+        best
+    }
+
+    /// The monster Thunder would strike: one under the cursor, above y 500.
+    pub fn thunder_target(&self, pos: Vec2) -> Option<usize> {
+        if pos.y > SPELL_LIMIT_Y {
+            return None;
+        }
+        let mut best = None;
+        let mut bd = f32::MAX;
+        for (i, e) in self.enemies.iter().enumerate() {
+            let d = e.pos.distance(pos);
+            if d <= e.radius() + 10.0 && d < bd {
+                bd = d;
+                best = Some(i);
+            }
+        }
+        best
+    }
+
+    pub fn can_afford(&self, card: &Card) -> bool {
+        // Thunder is free but still needs at least 1 Arcana to pick.
+        self.arcana >= card.cost().max(1)
+    }
+
+    pub fn play_card(&mut self, idx: usize, pos: Vec2) -> Result<(), String> {
+        if idx >= self.hand.len() || self.outcome.is_some() {
+            return Err("No card".into());
+        }
+        let card = self.hand[idx].clone();
+        let cost = card.cost();
+        if !self.can_afford(&card) {
+            return Err("Not enough Arcana".into());
+        }
+        match card.kind {
+            k if k.is_hero() => {
+                let spot = self.hero_spot(&card, pos).map_err(|e| e.to_string())?;
+                let ring = if k == CardKind::Cleric {
+                    self.rings.iter().position(|r| r.pos == spot)
+                } else {
+                    None
+                };
+                self.add_unit(UnitKind::Hero(k), spot, card.hero_stats(), ring);
+                self.fx(EffectKind::Summon, spot, 0.5);
+                self.hand.remove(idx);
+            }
+            CardKind::Thunder => {
+                let Some(ti) = self.thunder_target(pos) else {
+                    return Err(if pos.y > SPELL_LIMIT_Y {
+                        "Cast Thunder higher on the field".into()
+                    } else {
+                        "Cast Thunder on a monster".into()
+                    });
+                };
+                // 5 magic damage to every monster within 100 px of the one
+                // clicked, and one extra 5 to the clicked monster.
+                let center = self.enemies[ti].pos;
+                for e in self.enemies.iter_mut() {
+                    if e.pos.distance(center) <= 100.0 {
+                        hit_enemy(e, 5.0);
+                    }
+                }
+                hit_enemy(&mut self.enemies[ti], 5.0);
+                self.fx(EffectKind::Thunder, center, 0.45);
+                let c = &mut self.hand[idx];
+                c.charges = c.charges.saturating_sub(1);
+                if c.charges == 0 {
+                    self.hand.remove(idx);
+                }
+            }
+            k => {
+                let Some(ui) = self.spell_target(pos) else {
+                    return Err("Cast it on one of your units".into());
+                };
+                let u = &mut self.units[ui];
+                match k {
+                    // +50, then the event also calls Cure(100): up to 150 in all.
+                    CardKind::Cure => {
+                        u.hp = (u.hp + 50.0).min(u.max_hp);
+                        u.hp = (u.hp + 100.0).min(u.max_hp);
+                    }
+                    // Max HP +100 and regen +1/s; current HP stays as it is.
+                    CardKind::Endurance => {
+                        u.max_hp += 100.0;
+                        u.regen += 1.0;
+                    }
+                    CardKind::Curse => {
+                        u.dmg -= 1.0;
+                        u.curse_stacks += 1;
+                    }
+                    CardKind::EagleEyes => {
+                        u.range += 30.0;
+                    }
+                    _ => {}
+                }
+                u.buffs.push(k);
+                let p = u.pos;
+                self.fx(if k == CardKind::Cure { EffectKind::Heal } else { EffectKind::Buff(k) }, p, 0.7);
+                self.hand.remove(idx);
+            }
+        }
+        self.arcana -= cost;
+        self.arcana_spent += cost;
+        Ok(())
+    }
+
+    /// The hero under `pos` (not the Summoner).
+    pub fn hero_at(&self, pos: Vec2) -> Option<usize> {
+        self.units
+            .iter()
+            .enumerate()
+            .filter(|(_, u)| !u.is_summoner() && u.pos.distance(pos) <= u.radius() + 6.0)
+            .min_by(|a, b| a.1.pos.distance(pos).total_cmp(&b.1.pos.distance(pos)))
+            .map(|(i, _)| i)
+    }
+
+    /// Sacrifice a hero (not the Summoner) for +50 Arcana.
+    pub fn sacrifice(&mut self, unit_idx: usize) {
+        if unit_idx >= self.units.len() || self.units[unit_idx].is_summoner() {
+            return;
+        }
+        let u = self.units.remove(unit_idx);
+        self.flows.retain(|(id, _)| *id != u.id);
+        self.arcana += SACRIFICE_ARCANA;
+        self.fx(EffectKind::Sacrifice, u.pos, 0.7);
+        self.fx(EffectKind::Text(format!("+{SACRIFICE_ARCANA}")), u.pos, 1.0);
+    }
+
+    // --------------------------------------------------------------- update
+
+    pub fn update(&mut self, dt: f32) {
+        if self.outcome.is_some() || !self.started {
+            self.tick_effects(dt);
+            return;
+        }
+        self.time += dt;
+
+        // Draw a card every 10 s. With a full hand the timer waits at 0.
+        if self.draw_timer > 0.0 {
+            self.draw_timer -= dt;
+        }
+        if self.draw_timer <= 0.0 && self.hand.len() < HAND_MAX && !self.deck.is_empty() {
+            if let Some(c) = self.deck.pop() {
+                self.hand.push(c);
+            }
+            self.draw_timer = DRAW_EVERY;
+        }
+
+        self.update_spawners(dt);
+        self.update_units(dt);
+        self.update_enemies(dt);
+        self.update_projectiles(dt);
+        self.cleanup();
+        self.tick_effects(dt);
+
+        if self.outcome.is_none()
+            && self.next_row >= self.rows.len()
+            && self.active.is_empty()
+            && self.enemies.is_empty()
+        {
+            self.outcome = Some(Outcome::Won);
+        }
+    }
+
+    /// Rows run one after another: a row is called when CallNext reaches 0,
+    /// then CallNext restarts at that row's gap. Called rows spawn on their own
+    /// timers, so long rows overlap the next one.
+    fn update_spawners(&mut self, dt: f32) {
+        self.call_next -= dt;
+        if self.call_next <= 0.0 && self.next_row < self.rows.len() {
+            let (_, r) = self.rows[self.next_row];
+            self.next_row += 1;
+            self.active.push(ActiveRow { monster: r.monster, left: r.count, interval: r.interval, cd: r.delay });
+            self.call_next = r.call_next;
+        }
+        let mut spawns = Vec::new();
+        for a in self.active.iter_mut() {
+            a.cd -= dt;
+            if a.cd <= 0.0 && a.left > 0 {
+                spawns.push(a.monster);
+                a.left -= 1;
+                a.cd = a.interval;
+            }
+        }
+        self.active.retain(|a| a.left > 0);
+        for kind in spawns {
+            let points = spawn_points();
+            let pos = points[self.rng.below(points.len())];
+            let s = kind.stats();
+            let id = self.new_id();
+            let phase = self.rng.range(0.0, 6.28);
+            self.enemies.push(Enemy {
+                id,
+                kind,
+                pos,
+                hp: s.hp,
+                max_hp: s.hp,
+                cooldown: 0.0,
+                res_bonus: 0.0,
+                travelled: 0.0,
+                target: None,
+                flash: 0.0,
+                phase,
+                attacking: false,
+            });
+            self.spawned += 1;
+        }
+    }
+
+    fn tick_effects(&mut self, dt: f32) {
+        for e in self.effects.iter_mut() {
+            e.t += dt;
+        }
+        self.effects.retain(|e| e.t < e.dur);
+    }
+
+    fn update_units(&mut self, dt: f32) {
+        let Battle { units, enemies, projectiles, effects, rings, arcana, .. } = self;
+        for u in units.iter_mut() {
+            u.flash = (u.flash - dt).max(0.0);
+
+            // Regen ticks once a second.
+            if u.regen > 0.0 {
+                u.regen_timer -= dt;
+                if u.regen_timer <= 0.0 {
+                    u.regen_timer += 1.0;
+                    u.hp = (u.hp + u.regen).min(u.max_hp);
+                }
+            }
+
+            // Ring draws: Summoner 5 every 5 s, Cleric 2 every 5 s.
+            let draws = match u.kind {
+                UnitKind::Summoner => 5,
+                UnitKind::Hero(CardKind::Cleric) => 2,
+                _ => 0,
+            };
+            if draws > 0 {
+                if let Some(r) = u.ring {
+                    u.work_timer -= dt;
+                    if u.work_timer <= 0.0 {
+                        u.work_timer += 5.0;
+                        let take = draws.min(rings[r].arcana);
+                        if take > 0 {
+                            rings[r].arcana -= take;
+                            *arcana += take;
+                            effects.push(Effect {
+                                kind: EffectKind::Text(format!("+{take}")),
+                                pos: u.pos + vec2(0.0, -22.0),
+                                t: 0.0,
+                                dur: 1.0,
+                            });
+                        }
+                    }
+                }
+            }
+
+            if u.is_worker() || u.range <= 0.0 {
+                continue;
+            }
+
+            // Attack animation: the hit lands at the unit's hit frame, and the
+            // cooldown restarts at frame 29.
+            if let Some(t) = u.anim.as_mut() {
+                *t += dt;
+                let frame = *t * 60.0;
+                if !u.hit_done && frame >= u.hit_frame {
+                    u.hit_done = true;
+                    let mut curse_at: Option<Vec2> = None;
+                    if let Some(e) = u.target.and_then(|id| enemies.iter_mut().find(|e| e.id == id && e.hp > 0.0)) {
+                        let dmg = u.dmg.max(0.0);
+                        match u.kind {
+                            UnitKind::Hero(CardKind::Archer) => {
+                                let from = u.pos + vec2(0.0, -10.0);
+                                projectiles.push(Projectile {
+                                    kind: ProjKind::Arrow,
+                                    pos: from,
+                                    dir: (e.pos - from).normalize_or_zero(),
+                                    speed: 600.0,
+                                    dmg,
+                                    target: e.id,
+                                    curse: u.curse_stacks,
+                                    done: false,
+                                });
+                            }
+                            UnitKind::Hero(CardKind::Mage) => {
+                                hit_enemy(e, dmg);
+                                curse_at = Some(e.pos);
+                                effects.push(Effect { kind: EffectKind::Pentagram, pos: e.pos, t: 0.0, dur: 0.35 });
+                            }
+                            _ => {
+                                hit_enemy(e, dmg);
+                                curse_at = Some(e.pos);
+                                effects.push(Effect { kind: EffectKind::Slash, pos: e.pos, t: 0.0, dur: 0.2 });
+                            }
+                        }
+                    }
+                    if let Some(c) = curse_at {
+                        curse_area(enemies, effects, c, u.curse_stacks);
+                    }
+                }
+                if frame >= ATTACK_END_FRAME {
+                    u.anim = None;
+                    u.cooldown = u.delay;
+                }
+                continue;
+            }
+
+            if u.cooldown > 0.0 {
+                u.cooldown -= dt;
+            }
+            if u.cooldown > 0.0 {
+                continue;
+            }
+            // Keep the current target while it stays in range, else retarget:
+            // first monsters attacking this unit, then any in range; among
+            // those, the one that has walked the farthest.
+            let keep = u
+                .target
+                .and_then(|id| enemies.iter().find(|e| e.id == id && e.hp > 0.0))
+                .map(|e| in_range(u.pos, e.pos, u.range))
+                .unwrap_or(false);
+            if !keep {
+                let pick = |mine: bool| {
+                    enemies
+                        .iter()
+                        .filter(|e| e.hp > 0.0 && in_range(u.pos, e.pos, u.range))
+                        .filter(|e| !mine || e.target == Some(u.id))
+                        .max_by(|a, b| a.travelled.total_cmp(&b.travelled))
+                        .map(|e| e.id)
+                };
+                u.target = pick(true).or_else(|| pick(false));
+            }
+            let Some(tid) = u.target else { continue };
+            if let Some(e) = enemies.iter().find(|e| e.id == tid) {
+                let dir = (e.pos - u.pos).normalize_or_zero();
+                if dir != Vec2::ZERO {
+                    u.facing = dir;
+                }
+            }
+            u.anim = Some(0.0);
+            u.hit_done = false;
+        }
+    }
+
+    fn update_enemies(&mut self, dt: f32) {
+        let Battle { units, enemies, grid, flows, .. } = self;
+        let summoner = units.iter().find(|u| u.is_summoner()).map(|u| u.id);
+        let field = |id: u32| flows.iter().find(|(i, _)| *i == id).map(|(_, f)| f);
+        for e in enemies.iter_mut() {
+            let s = e.kind.stats();
+            if e.cooldown > 0.0 {
+                e.cooldown -= dt;
+            }
+            e.flash = (e.flash - dt).max(0.0);
+            e.phase += dt * 6.0;
+
+            // Target: the nearest unit, re-checked every tick. If there's no
+            // path to it, walk to the Summoner instead.
+            let Some(nearest) = units
+                .iter()
+                .min_by(|a, b| a.pos.distance(e.pos).total_cmp(&b.pos.distance(e.pos)))
+                .map(|u| u.id)
+            else {
+                continue;
+            };
+            let (cx, cy) = Grid::cell_of(e.pos);
+            let reachable = |id: u32| field(id).map(|f| f[Grid::idx(cx, cy)] < INF).unwrap_or(false);
+            let tid = if reachable(nearest) { nearest } else { summoner.unwrap_or(nearest) };
+            e.target = Some(tid);
+            let Some(t) = units.iter_mut().find(|u| u.id == tid) else { continue };
+
+            if persp_dist(e.pos, t.pos) <= MONSTER_RANGE {
+                e.attacking = true;
+                if e.cooldown <= 0.0 {
+                    e.cooldown = ENEMY_ATTACK_DELAY;
+                    t.hp -= s.dmg;
+                    t.flash = 0.15;
+                }
+                continue;
+            }
+            e.attacking = false;
+
+            // Walk down the target's path field; go straight once close.
+            let tpos = t.pos;
+            let goal = match field(tid) {
+                Some(f) => {
+                    let here = f[Grid::idx(cx, cy)];
+                    if here <= 1.5 {
+                        tpos
+                    } else {
+                        let mut best = here;
+                        let mut goal = tpos;
+                        for (dx, dy) in NEIGHBOURS {
+                            if !grid.can_step(cx, cy, dx, dy) {
+                                continue;
+                            }
+                            let d = f[Grid::idx(cx + dx, cy + dy)];
+                            if d < best {
+                                best = d;
+                                goal = Grid::center(cx + dx, cy + dy);
+                            }
+                        }
+                        goal
+                    }
+                }
+                None => tpos,
+            };
+            let dir = (goal - e.pos).normalize_or_zero();
+            let step = dir * s.speed * dt;
+            let next = e.pos + step;
+            let before = e.pos;
+            if !grid.blocked_at(next) || grid.blocked_at(e.pos) {
+                e.pos = next;
+            } else if !grid.blocked_at(e.pos + vec2(step.x, 0.0)) {
+                e.pos.x += step.x;
+            } else if !grid.blocked_at(e.pos + vec2(0.0, step.y)) {
+                e.pos.y += step.y;
+            }
+            e.travelled += e.pos.distance(before);
+        }
+
+        // Light spacing so slimes don't sit exactly on top of each other.
+        let n = enemies.len();
+        for i in 0..n {
+            for j in (i + 1)..n {
+                let (a, b) = (enemies[i].pos, enemies[j].pos);
+                let min = (enemies[i].radius() + enemies[j].radius()) * 0.5;
+                let d = a.distance(b);
+                if d < min && d > 0.001 {
+                    let push = (a - b) / d * (min - d) * 0.25;
+                    let pi = enemies[i].pos + push;
+                    let pj = enemies[j].pos - push;
+                    if !grid.blocked_at(pi) {
+                        enemies[i].pos = pi;
+                    }
+                    if !grid.blocked_at(pj) {
+                        enemies[j].pos = pj;
+                    }
+                }
+            }
+        }
+    }
+
+    fn update_projectiles(&mut self, dt: f32) {
+        let Battle { projectiles, enemies, effects, .. } = self;
+        for p in projectiles.iter_mut() {
+            // Homing arrow at 600 px/s; it vanishes if its target dies.
+            let Some(e) = enemies.iter_mut().find(|e| e.id == p.target && e.hp > 0.0) else {
+                p.done = true;
+                continue;
+            };
+            let to = e.pos - p.pos;
+            let step = p.speed * dt;
+            if persp_dist(p.pos, e.pos) <= step.max(6.0) {
+                hit_enemy(e, p.dmg);
+                let c = e.pos;
+                curse_area(enemies, effects, c, p.curse);
+                p.done = true;
+                continue;
+            }
+            p.dir = to.normalize_or_zero();
+            p.pos += p.dir * step;
+        }
+        projectiles.retain(|p| !p.done);
+    }
+
+    fn cleanup(&mut self) {
+        let mut gained = 0;
+        let mut puffs = Vec::new();
+        self.enemies.retain(|e| {
+            if e.hp <= 0.0 {
+                gained += e.kind.stats().reward;
+                puffs.push((e.pos, e.radius()));
+                false
+            } else {
+                true
+            }
+        });
+        self.kills += puffs.len();
+        self.arcana += gained;
+        for (p, r) in puffs {
+            self.fx(EffectKind::Puff(r), p, 0.4);
+        }
+        if self.units.iter().any(|u| u.is_summoner() && u.hp <= 0.0) {
+            self.outcome = Some(Outcome::Lost);
+            return;
+        }
+        let mut dead = Vec::new();
+        self.units.retain(|u| {
+            if u.hp <= 0.0 {
+                dead.push((u.id, u.pos));
+                false
+            } else {
+                true
+            }
+        });
+        for (id, p) in dead {
+            self.flows.retain(|(i, _)| *i != id);
+            self.fx(EffectKind::Puff(14.0), p, 0.5);
+        }
+    }
+}
+
+/// REMAKE CHANGE (see CHANGES_FROM_ORIGINAL.md): the opening hand holds only
+/// character cards (Archer, Warrior, Mage, Cleric), like Monster Train. It
+/// takes the first hero cards of the shuffled deck, up to 5. If the deck has
+/// fewer heroes, the hand is just those heroes, never topped up with spells.
+/// Everything else stays in the deck, in its shuffled order.
+pub fn opening_hand(deck: &mut Vec<Card>) -> Vec<Card> {
+    let mut hand = Vec::new();
+    // The deck is drawn from the end, so look from the end too.
+    let mut i = deck.len();
+    while i > 0 && hand.len() < HAND_START {
+        i -= 1;
+        if deck[i].kind.is_hero() {
+            hand.push(deck.remove(i));
+        }
+    }
+    hand
+}
+
+/// Damage = dmg * (1 - RES - RES_BONUS). Curse makes RES_BONUS negative.
+pub fn hit_enemy(e: &mut Enemy, dmg: f32) {
+    let mult = 1.0 - e.kind.stats().res - e.res_bonus;
+    e.hp -= dmg * mult;
+    e.flash = 0.12;
+}
+
+/// Each Curse card on the attacker lowers the target's resistance by 0.5,
+/// with no cap and no expiry.
+pub fn curse_enemy(e: &mut Enemy, stacks: u32) {
+    e.res_bonus -= 0.5 * stacks as f32;
+}
+
+/// REMAKE CHANGE 2 (see CHANGES_FROM_ORIGINAL.md): in the original, Curse only
+/// marks the monster that was hit. Here every living monster within
+/// CURSE_RADIUS of that monster is cursed, the hit one included.
+pub fn curse_area(enemies: &mut [Enemy], effects: &mut Vec<Effect>, center: Vec2, stacks: u32) {
+    if stacks == 0 {
+        return;
+    }
+    for e in enemies.iter_mut() {
+        if e.hp > 0.0 && in_range(center, e.pos, CURSE_RADIUS) {
+            curse_enemy(e, stacks);
+        }
+    }
+    effects.push(Effect { kind: EffectKind::CurseArea, pos: center, t: 0.0, dur: 0.4 });
+}

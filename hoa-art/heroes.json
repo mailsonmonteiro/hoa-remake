@@ -1,0 +1,104 @@
+{
+  "_about": "Heroes of Arcana hero cast for the Nano Banana redraw. One entry per hero. Fill source_image with the local path to that hero's original art on your Mac (or run generate_heroes.py --scan to get suggestions). 'look_in_original' is what the itch.io screenshots show; the matching of art to units is a best guess, marked in 'unconfirmed'.",
+  "style": "Reimagine this character as polished, hand-painted 2D game art for a cozy-fantasy tower defense deckbuilder, in the spirit of Kingdom Rush. Keep it chibi: a round, ball-shaped body with a big head, big expressive eyes, stubby arms and legs, and one bold signature prop. Thick, clean dark outlines, cel shading with soft painted gradients, warm rim light, saturated but harmonious colours: grass greens and earth browns for gear, arcane blue (#3fa9f5 family) for any magic. Three-quarter top-down view, facing slightly toward the viewer and to the right, full body, standing idle pose, centred, filling about 80% of the frame. The silhouette must read clearly when shrunk to 80 pixels. One character only, no text, no logo, no frame, no ground shadow, no scenery, no extra props on the floor.",
+  "background_plain": "Plain flat pure white background (#ffffff), nothing else behind the character.",
+  "keep_identity": "Use the attached reference image as the base: keep the same character, the same colour scheme, the same outfit pieces and the same signature prop, so a player of the old game recognises them at once. Upgrade the drawing quality, proportions, detail and lighting; do not turn it into a different character.",
+  "heroes": [
+    {
+      "id": "summoner",
+      "name": "Summoner",
+      "original_object": "Hero",
+      "in_play": true,
+      "role": "The player's avatar. 200 HP, melee slash every 0.4 s, range 80. If it dies the run ends. Draws Arcana from its golden ring.",
+      "look_in_original": "Probably the white-haired swordsman with an ice-blue blade, fighting near the cabin.",
+      "unconfirmed": "That the white-haired ice swordsman is the Summoner is a guess. The object also has animations named 'Priest' and 'old', so an older priest look exists too.",
+      "prompt": "The Summoner, the hero who leads the party: white hair, a flowing arcane-blue cloak with silver trim, holding a sword whose blade is made of glowing ice-blue crystal, a faint swirl of blue Arcana around the blade. Confident, heroic, slightly older and wiser than the other heroes. He should look like the leader and the most important unit on the board.",
+      "scan_keywords": ["hero", "summoner", "invocador", "priest", "heroi", "principal"],
+      "source_image": ""
+    },
+    {
+      "id": "archer",
+      "name": "Archer",
+      "original_object": "Arqueiro",
+      "in_play": true,
+      "role": "Ranged. 7 damage every 1.15 s, range 140, 70 HP, piercing shots.",
+      "look_in_original": "Green-hooded bowman.",
+      "unconfirmed": "Matching the art to the Archer card is a guess from the screenshots.",
+      "prompt": "The Archer: a nimble ranger in a forest-green hood and short cape, leather bracers and a quiver of arrows on the back, holding a wooden longbow with an arrow nocked and ready. Alert, sharp-eyed, a small confident smile.",
+      "scan_keywords": ["arqueiro", "archer", "arqueira", "bow", "arco"],
+      "source_image": ""
+    },
+    {
+      "id": "warrior",
+      "name": "Warrior",
+      "original_object": "Guerreiro",
+      "in_play": true,
+      "role": "Melee tank. 5 damage every 0.45 s, range 70, 100 HP, regenerates 1 HP/s.",
+      "look_in_original": "Sword-and-shield knight.",
+      "unconfirmed": "Matching the art to the Warrior card is a guess from the screenshots.",
+      "prompt": "The Warrior: a sturdy little knight in a steel helmet and plate armour, a round wooden shield with a metal rim held forward and a short broad sword raised. Stocky and brave, planted firmly, the shield clearly the biggest shape in the silhouette.",
+      "scan_keywords": ["guerreiro", "warrior", "knight", "cavaleiro", "espada", "sword"],
+      "source_image": ""
+    },
+    {
+      "id": "mage",
+      "name": "Mage",
+      "original_object": "Mago",
+      "in_play": true,
+      "role": "Ranged magic. 14 damage every 1.75 s, range 110, 55 HP. Attack drops a pentagram on the target.",
+      "look_in_original": "Wizard with a brown pointed hat.",
+      "unconfirmed": "Matching the art to the Mage card is a guess from the screenshots.",
+      "prompt": "The Mage: a wizard with a tall, floppy brown pointed hat, a long robe in earthy brown and deep blue, a wooden staff topped with a glowing arcane-blue orb, and a small glowing pentagram sigil floating in front of the free hand. Curious and a bit mischievous.",
+      "scan_keywords": ["mago", "mage", "wizard", "feiticeiro"],
+      "source_image": ""
+    },
+    {
+      "id": "cleric",
+      "name": "Cleric",
+      "original_object": "Cleric",
+      "in_play": true,
+      "role": "Worker. No attack, 60 HP. Stands on a golden ring and draws 2 Arcana every 5 s.",
+      "look_in_original": "White-hooded figure with a crystal staff.",
+      "unconfirmed": "Matching the art to the Cleric card is a guess from the screenshots. In the original it is drawn much smaller than the others (scale 0.25).",
+      "prompt": "The Cleric: a gentle healer in a white hooded robe with gold trim, holding a staff topped with a floating arcane-blue crystal, hands calm, a soft blue glow gathering from the ground around the feet as if drawing Arcana up from a well. Peaceful and kind, clearly a support character, not a fighter.",
+      "scan_keywords": ["cleric", "clerigo", "clériga", "sacerdote", "healer"],
+      "source_image": ""
+    },
+    {
+      "id": "hunter",
+      "name": "Hunter",
+      "original_object": "Hunter",
+      "in_play": false,
+      "role": "Unused in the original. Ranged, 8 damage, range 225, fires two arrows.",
+      "look_in_original": "Not seen in the screenshots.",
+      "unconfirmed": "No art description available; the prompt is built from the unit's stats and name only.",
+      "prompt": "The Hunter: a rugged tracker in a fur-trimmed leather coat and a wide-brimmed hat, a heavy recurve bow with two arrows nocked at once, a hunting knife on the belt. Calm and patient, a long-range specialist.",
+      "scan_keywords": ["hunter", "cacador", "caçador"],
+      "source_image": ""
+    },
+    {
+      "id": "barbarian",
+      "name": "Barbarian",
+      "original_object": "Barbaro",
+      "in_play": false,
+      "role": "Unused in the original. Heavy melee, 25 damage, range 100, attack leaves a cloud of smoke.",
+      "look_in_original": "Not seen in the screenshots.",
+      "unconfirmed": "No art description available; the prompt is built from the unit's stats and name only.",
+      "prompt": "The Barbarian: a burly, wild-haired fighter with a braided beard, fur shoulder pads and bare arms, swinging a huge two-handed axe, a puff of dust and smoke at the axe head. Fierce, loud and a little funny.",
+      "scan_keywords": ["barbaro", "bárbaro", "barbarian"],
+      "source_image": ""
+    },
+    {
+      "id": "fire_mage",
+      "name": "Fire Mage",
+      "original_object": "MagoDeFogo",
+      "in_play": false,
+      "role": "Unused in the original. Ranged magic, 24 damage, range 200, fireballs that splash.",
+      "look_in_original": "Not seen in the screenshots.",
+      "unconfirmed": "No art description available; the prompt is built from the unit's stats and name only.",
+      "prompt": "The Fire Mage: a sorcerer in a crimson and charcoal robe with ember-orange trim and a hood with flame-shaped edges, a small fireball hovering over one open palm and a staff with a smouldering red gem. Intense and proud. This is the only hero whose magic is orange fire instead of arcane blue.",
+      "scan_keywords": ["magodefogo", "mago de fogo", "mago_fogo", "fire mage", "firemage", "fogo"],
+      "source_image": ""
+    }
+  ]
+}

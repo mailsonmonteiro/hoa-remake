@@ -1,0 +1,48 @@
+# Changes from the original Heroes of Arcana
+
+This log lists what the Rust remake does differently from the original
+Construct 3 game (HoA - 20231109.c3p). The original's own rules and numbers
+are in hoa-source/hoa_original_taxonomy.yaml (kept unchanged). The balancing
+source of truth is hoa-source/hoa_balance.yaml: the same file with every change
+below applied in place and marked REMAKE. Each balancing change goes in both.
+This file only covers the remake's changes.
+
+## Design changes
+
+### 1. Opening hand draws only character cards (2026-12-15)
+- Original: the first 5 cards come off the top of the shuffled deck, so the
+  hand can open with only spells.
+- Remake: the opening hand holds only character cards (Archer, Warrior, Mage,
+  Cleric), like Monster Train. It takes the first character cards of the
+  shuffled deck, up to 5. Spells stay in the deck in their shuffled order and
+  come in with the normal draw (1 card every 10 s, hand max 7).
+- If the deck has fewer than 5 character cards, the opening hand is just
+  those cards and is not topped up with spells. With the starting deck
+  (4 characters) the opening hand is Archer, Warrior, Mage and Cleric.
+- Code: `opening_hand` in src/battle.rs. Test: `opening_hand_is_heroes_only`.
+
+### 2. Curse hits an area (2026-12-16)
+- Original: a hero with Curse lowers the resistance of only the monster it
+  hits (-0.5 per Curse card, so that monster takes +50% damage per card).
+- Remake: each hit from a cursed hero curses every monster within 60 px of
+  the monster it hits, that monster included. The area is an ellipse, like
+  attack ranges (60 px across, 45 px up and down). Archer arrows curse the
+  area where they land. Everything else about Curse is unchanged: -1 damage
+  on the hero, -0.5 resistance per Curse card, no cap and no expiry.
+- A purple ring shows the cursed area on each hit.
+- Code: `curse_area` and `CURSE_RADIUS` (src/data.rs). Test: `curse_hits_an_area`.
+
+## Choices made where the original was unclear or incomplete
+
+These came before this log started and are listed so nothing is hidden.
+- Stage 8 added (tiers 22, 28, 34, 40, 46); the original has 7 stages.
+- Demon resistance: the file says 10, which would make damage negative, so
+  the remake reads it as 10%.
+- Shop: two buttons after a stage, "Next stage" (challenge +0) and
+  "Challenge +3". The original shows one button that adds 3.
+- Shop: a bought offer leaves its slot empty until the next shop (the
+  original's rule on buying twice is unclear).
+- Curse: the -0.5 resistance is applied after the hit lands.
+- The in-stage upgrade button is left out (unclear whether the original
+  build shows it).
+- Placeholder art drawn from shapes; no audio yet.

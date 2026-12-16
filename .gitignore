@@ -1,0 +1,6 @@
+.env
+**/.env
+target/
+/hoa-art/output/
+.DS_Store
+__pycache__/
