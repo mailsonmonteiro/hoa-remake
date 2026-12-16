@@ -1,0 +1,191 @@
+{
+  "_about": "Heroes of Arcana map art (the 'tilesets') for the Nano Banana redraw, used by generate_tiles.py. In the old game a stage's ground is not a grid of small tiles: each stage is one hand-painted 800x640 picture (layer 'TileSet' in the layout 'Mapa Base' of the 2021 Construct 2 version), plus an overlay of tall props drawn over the units. The originals here come from the 2021 version in the private repo mailsonmonteiro/Heroes-of-Arcana (images/mapas-sheet0.png holds the three stage maps, images/sprite6-sheet0.png the overlay, images/pentagrama-sheet0.png the summoning circle). The 2023 Construct 3 map art in OneDrive 'Graficos Finais' has not been read yet; run --scan on it. 'source.file' is relative to --originals (default: originals-2021/images next to hoa-art) unless it starts with 'tiles/' (a file in this folder) or is an absolute path. 'source.crop' is x, y, width, height in that file.",
+  "style": "Polished hand-painted 2D game environment art for a cozy-fantasy tower defense deckbuilder, in the spirit of Kingdom Rush, made to sit under a cast of chibi heroes drawn with thick dark outlines and cel shading. Top-down view with a slight three-quarter tilt: the ground is seen from above, while trees, rocks, lamps and buildings stand up from it and are drawn from a three-quarter front view, each with a soft dark contact shadow at its base. Light comes from the top left. Bright, cheerful, saturated palette: lush grass greens (#59b129, #6ab43b, #79be45) with lighter sunlit patches (#a0cc61) and a darker green band (#466f3c) along forest edges and map borders; roads are pale cream sand (#fcf9b0) with soft ragged grassy fringes and a faint darker grass band running beside them; water is clear mid blue (#4a8fd6 family), lighter in the middle, with a white foam rim and a cream sand bank; cursed ground is desaturated grey-green (#6f7057, #728066, #859072) with fine dry cracks. Soft painted texture with gentle mottling and smooth gradients, clean readable shapes, thin dark outlines on props, no harsh noise or grain. Keep the open ground calm and low in contrast so small heroes and slimes stand out on it. No text, no UI, no characters, no monsters, no watermark.",
+  "kind_rules": {
+    "map": "A complete battlefield seen from above, filling the frame edge to edge in a 5:4 frame (it is shown at 800 x 640), with no border, frame or vignette. Keep every road, river, lake and blocked area exactly where the reference puts it and at the same width, so the level still plays the same.",
+    "texture": "A seamless, tileable square texture of one ground material only, filling the whole frame, evenly lit, with no objects, no cast shadows and no vignette; the edges must wrap cleanly on all four sides.",
+    "prop": "One single object only, centred, fully cut out, three-quarter front view, with a small soft shadow ellipse at its base. It will be placed on the map at about 40 to 110 pixels tall, so keep the silhouette simple and bold."
+  },
+  "keep_original": "Use the attached reference image, the original art from the old game, as the base: keep the same layout, shapes, colour scheme and charm so a player of the old game recognises it at once. Upgrade the painting quality, detail, lighting and depth; do not invent a different scene.",
+  "keep_layout": "The attached image is a flat colour layout guide, not art. Blue is the river. Dark green blocks are places the player cannot build on: paint them as clumps of trees, boulders and, at the top right, a small wooden cabin. Gold ovals mark the three summoning spots: paint a low, plain, round flat stone pad set into the grass at each one, with no glow and no runes (the game draws the ring effect on top). Magenta dots are where monsters walk in from the edge: keep them open ground, with at most a faint worn dirt trail leading in. Light green is open grass. The grey strip at the bottom sits under the card bar: paint it as more ground and trees. Follow this layout exactly, with the river and the blocked areas in the same places and sizes, and the river crossable only through a shallow sandy ford in the gap near the top. Do not copy the guide's flat colours, hard edges, ovals or dots.",
+  "items": [
+    {
+      "id": "map_meadow_paths",
+      "name": "Meadow roads (2021 stage map)",
+      "kind": "map",
+      "aspect_ratio": "5:4",
+      "in_remake": false,
+      "source": {"file": "mapas-sheet0.png", "crop": [868, 1, 800, 640]},
+      "look_in_original": "Sunny meadow, pale sand road forking into a Y at the top left and snaking down the middle, round trees (some with red apples) along every edge, grey boulders, a fallen log, a wooden signpost, tiny flower clusters.",
+      "prompt": "A sunny meadow crossed by a winding pale sand road that forks into a Y near the top left, runs right along the top and loops down through the middle to the bottom edge. Round leafy trees line every edge of the map, several bearing small red apples. Scattered across the grass: grey rounded boulders, a fallen log, a little wooden signpost by the fork, pale grass tufts and tiny clusters of red, orange, purple and yellow wildflowers."
+    },
+    {
+      "id": "map_lake_meadow",
+      "name": "Lake meadow (2021 stage map)",
+      "kind": "map",
+      "aspect_ratio": "5:4",
+      "in_remake": false,
+      "source": {"file": "mapas-sheet0.png", "crop": [868, 643, 800, 640]},
+      "look_in_original": "Meadow with a blue pond at the top centre (white foam rim, cream beach) and a sand road making a wide U around it with a bump in the middle; trees along the bottom and right.",
+      "prompt": "A meadow with a clear blue pond at the top centre, ringed by white foam and a cream sand beach, with soft light-blue ripple strokes on the water. A pale sand road enters from the left, makes a wide U around the bottom of the pond with a rounded bump in the middle, and leaves through the top right. A row of round leafy trees runs along the bottom edge and up the right side, some with red apples; boulders, logs, a signpost, a small bush and tiny wildflowers dot the grass."
+    },
+    {
+      "id": "map_river_crossing",
+      "name": "River crossing and cursed wood (2021 stage map)",
+      "kind": "map",
+      "aspect_ratio": "5:4",
+      "in_remake": false,
+      "source": {"file": "mapas-sheet0.png", "crop": [1, 668, 800, 640]},
+      "overlay": {"file": "sprite6-sheet0.png", "note": "Lamps, bridge railing and obelisk drawn over the units in the old game; already painted into the map, so it is not sent."},
+      "look_in_original": "Left: meadow with a forked sand road and apple trees. A blue river curves from the top centre down to the bottom left, crossed by a grey cobblestone bridge with iron spikes. Right: gloomy grey-green cracked ground, bare twisted brown trees, a winding ochre road with an olive border, iron street lamps glowing yellow, a tall vine-covered stone obelisk, and at the top right a stone skull shrine with glowing green eyes inside a ring of green light.",
+      "prompt": "A split scene. On the left bank, a sunny meadow with a forked pale sand road and round apple trees. A deep blue river curves from the top centre down to the bottom left. A grey cobblestone bridge with short iron spikes along its railing carries the road over the river. On the right bank lies a gloomy cursed woodland: grey-green cracked ground, bare twisted brown trees, a winding ochre-gold road with a dark olive border, old iron street lamps glowing warm yellow, a tall stone obelisk wrapped in green vines, and at the top right a stone skull shrine with glowing green eyes standing inside a ring of green light. Keep the cursed side moody but still bright enough to play on."
+    },
+    {
+      "id": "map_fase1",
+      "name": "Fase 1, the remake's battlefield",
+      "kind": "map",
+      "aspect_ratio": "5:4",
+      "in_remake": true,
+      "source": {"file": "tiles/fase1_layout.png"},
+      "uses_layout_guide": true,
+      "look_in_original": "The 2023 painted art for this map has not been seen; the layout guide is drawn from the remake's collision map (hoa-rust/src/map.rs, taken from the .c3p).",
+      "unconfirmed": "The cabin's place is a guess: map.rs only says the props layer includes 'the cabin'. Swap the guide for the 2023 art once --scan finds it.",
+      "prompt": "The battlefield 'Fase 1': a sunny meadow cut by a river that comes down from the top edge just right of centre, turns at the middle and flows out through the right edge. A shallow sandy ford crosses the river near the top. Clumps of round trees and boulders along the top and left edges, a small wooden cabin with a thatched roof among the trees at the top right, a copse just east of the river in the middle, and woods along the bottom. Three flat round stone pads lie in the grass: one at the upper left, one at the lower left, and one on the near bank of the river in the middle."
+    },
+    {
+      "id": "tex_grass",
+      "name": "Grass",
+      "kind": "texture",
+      "aspect_ratio": "1:1",
+      "in_remake": true,
+      "source": {"file": "mapas-sheet0.png", "crop": [1100, 440, 96, 64]},
+      "prompt": "Lush meadow grass seen from above: soft mottled greens with a few lighter sunlit patches and an occasional pale grass tuft. Ignore any tree in the reference."
+    },
+    {
+      "id": "tex_sand_road",
+      "name": "Sand road",
+      "kind": "texture",
+      "aspect_ratio": "1:1",
+      "in_remake": true,
+      "source": {"file": "mapas-sheet0.png", "crop": [1300, 330, 128, 128]},
+      "prompt": "The pale cream sand of the road seen from above: fine soft-packed sand with faint wheel-worn streaks and a few tiny pebbles. Only the sand, no grass edge."
+    },
+    {
+      "id": "tex_water",
+      "name": "Pond and river water",
+      "kind": "texture",
+      "aspect_ratio": "1:1",
+      "in_remake": true,
+      "source": {"file": "mapas-sheet0.png", "crop": [1180, 650, 128, 96]},
+      "prompt": "Clear blue water seen from above with soft light-blue curved ripple strokes, calm and readable. Only water, no shore."
+    },
+    {
+      "id": "tex_cursed_ground",
+      "name": "Cursed woodland ground",
+      "kind": "texture",
+      "aspect_ratio": "1:1",
+      "in_remake": false,
+      "source": {"file": "mapas-sheet0.png", "crop": [620, 1180, 128, 96]},
+      "prompt": "The grey-green ground of the cursed woodland seen from above: dry earth with fine dark cracks like old flagstones and faint darker blotches. Leave out the trees in the reference."
+    },
+    {
+      "id": "prop_apple_tree",
+      "name": "Apple tree",
+      "kind": "prop",
+      "aspect_ratio": "1:1",
+      "in_remake": true,
+      "source": {"file": "mapas-sheet0.png", "crop": [1160, 250, 64, 70]},
+      "prompt": "A round, puffy leafy tree with a short brown trunk and a few small shiny red apples in its canopy."
+    },
+    {
+      "id": "prop_round_tree",
+      "name": "Round tree",
+      "kind": "prop",
+      "aspect_ratio": "1:1",
+      "in_remake": true,
+      "source": {"file": "mapas-sheet0.png", "crop": [1000, 5, 56, 62]},
+      "prompt": "A round, puffy leafy tree with a short brown trunk, dark green canopy with lighter leaf clusters, no fruit."
+    },
+    {
+      "id": "prop_boulder",
+      "name": "Boulder",
+      "kind": "prop",
+      "aspect_ratio": "1:1",
+      "in_remake": true,
+      "source": {"file": "mapas-sheet0.png", "crop": [905, 150, 80, 45]},
+      "prompt": "Only the smooth grey rounded boulder from the reference (leave out the log): a soft lumpy cloud-like rock with a light top highlight."
+    },
+    {
+      "id": "prop_fallen_log",
+      "name": "Fallen log",
+      "kind": "prop",
+      "aspect_ratio": "1:1",
+      "in_remake": true,
+      "source": {"file": "mapas-sheet0.png", "crop": [905, 150, 80, 45]},
+      "prompt": "Only the fallen grey-brown log from the reference (leave out the boulder), lying on its side with broken ends and a small stub of a branch."
+    },
+    {
+      "id": "prop_signpost",
+      "name": "Wooden signpost",
+      "kind": "prop",
+      "aspect_ratio": "1:1",
+      "in_remake": false,
+      "source": {"file": "mapas-sheet0.png", "crop": [895, 95, 36, 40]},
+      "prompt": "A small wooden signpost: one plank board on a single post, blank with no writing, a tuft of grass at its foot."
+    },
+    {
+      "id": "prop_dead_tree",
+      "name": "Bare cursed tree",
+      "kind": "prop",
+      "aspect_ratio": "1:1",
+      "in_remake": false,
+      "source": {"file": "mapas-sheet0.png", "crop": [380, 905, 55, 65]},
+      "prompt": "A leafless, twisted pale brown tree with curling spindly branches, from the cursed woodland."
+    },
+    {
+      "id": "prop_street_lamp",
+      "name": "Street lamp",
+      "kind": "prop",
+      "aspect_ratio": "1:1",
+      "in_remake": false,
+      "source": {"file": "mapas-sheet0.png", "crop": [440, 845, 36, 75]},
+      "prompt": "An old iron street lamp on a stone base, its square lantern glowing warm yellow."
+    },
+    {
+      "id": "prop_obelisk",
+      "name": "Vine-covered obelisk",
+      "kind": "prop",
+      "aspect_ratio": "1:1",
+      "in_remake": false,
+      "source": {"file": "mapas-sheet0.png", "crop": [415, 948, 70, 105]},
+      "prompt": "A tall grey stone obelisk on a round stone base, wrapped in creeping green vines, with faint dark-red carved runes on its faces. Leave out the lamps around it."
+    },
+    {
+      "id": "prop_stone_bridge",
+      "name": "Stone bridge",
+      "kind": "prop",
+      "aspect_ratio": "3:2",
+      "in_remake": false,
+      "source": {"file": "mapas-sheet0.png", "crop": [275, 1025, 145, 95]},
+      "prompt": "An arched grey cobblestone footbridge seen from above at a three-quarter angle, with a low railing topped by short iron spikes on its far side. Only the bridge, no water."
+    },
+    {
+      "id": "prop_skull_shrine",
+      "name": "Skull shrine",
+      "kind": "prop",
+      "aspect_ratio": "1:1",
+      "in_remake": false,
+      "source": {"file": "mapas-sheet0.png", "crop": [655, 730, 110, 110]},
+      "prompt": "A stone skull shrine on a round stone plinth, cracked and wrapped in green vines, its eye sockets glowing green, standing inside a softly glowing ring of green light on the ground."
+    },
+    {
+      "id": "prop_summoning_circle",
+      "name": "Summoning circle",
+      "kind": "prop",
+      "aspect_ratio": "1:1",
+      "in_remake": false,
+      "source": {"file": "pentagrama-sheet0.png", "crop": [0, 0, 73, 73]},
+      "prompt": "A summoning circle painted on the ground, seen from directly above: a five-pointed star inside a double ring with small runes between the rings, in deep red with a faint inner glow. Flat on the ground, so no shadow."
+    }
+  ]
+}

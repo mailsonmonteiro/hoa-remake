@@ -1,5 +1,7 @@
 # Heroes of Arcana: reimagining the hero cast
 
+For the map art (stage maps, ground textures, map props), see [TILES.md](TILES.md) and `generate_tiles.py`.
+
 Prompts and a script that send each hero's original art to Google's Nano Banana on WaveSpeed and bring back a redrawn version in one shared style. Nothing here has been run yet; running it spends your WaveSpeed credit.
 
 ## What's in this folder

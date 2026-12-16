@@ -1,0 +1,68 @@
+# Heroes of Arcana: reimagining the map art
+
+Prompts and a script that send the old game's map art to Google's Nano Banana on WaveSpeed and bring back redrawn versions that match the new hero art. Nothing here has been run yet; running it spends your WaveSpeed credit, one probe at a time.
+
+## What the original "tilesets" are
+
+The old game has no grid of small tiles. Each stage's ground is **one hand-painted 800 x 640 picture** (layer `TileSet` in the layout `Mapa Base` of the 2021 Construct 2 version), with a second picture of tall props drawn over the units so heroes can walk behind lamps and the bridge railing.
+
+Read for this write-up (all 170 images of the 2021 version, private repo `mailsonmonteiro/Heroes-of-Arcana`):
+
+| File | What it holds |
+|---|---|
+| `images/mapas-sheet0.png` | The three stage maps: meadow roads, lake meadow, river crossing with the cursed wood |
+| `images/sprite6-sheet0.png` | Overlay for the river map: street lamps, bridge railing, obelisk |
+| `images/pentagrama-sheet0.png` | Red summoning circle (2021 placement marker) |
+| `images/checkpoint`, `spawner`, `colhedordearcana` | Editor markers (CP1, Spawner), not art |
+
+**Not read yet:** the 2023 Construct 3 art in OneDrive `Graficos Finais` and inside `latest HoA - 20231109.c3p`. The remake's map, `Fase 1`, comes from that version, so its painted look is still unknown. `--scan` lists candidate files there for free.
+
+## Style of the original maps
+
+- **View:** straight top-down ground with a slight three-quarter tilt. Trees, rocks, lamps and the obelisk stand up and are seen from the front, each with a soft dark shadow at the base.
+- **Scale:** trees about 50 to 60 px across, roads about 25 px wide, on an 800 x 640 map. Units are about 65 px tall, so props are small and the ground is mostly open.
+- **Palette:** grass greens `#59b129`, `#6ab43b`, `#79be45` with lighter patches `#a0cc61`; a darker green band `#466f3c` along the map borders and beside every road; roads pale cream `#fcf9b0`; water mid blue with a white foam rim and cream beach; the cursed side grey-green `#6f7057`, `#728066`, `#859072` with an ochre road `#d8da87`.
+- **Texture:** soft painted gradients with light mottling, not pixel art. Road edges are ragged like grass growing over sand. Water has a few light curved ripple strokes.
+- **Outlines:** thin dark outlines on props (dark green on trees, dark grey on stone); the ground itself has none.
+- **Props:** round puffy trees (some with red apples), grey cloud-shaped boulders, fallen logs, blank wooden signposts, tiny flower clusters and grass tufts; on the cursed side, bare twisted trees, iron street lamps with yellow light, a vine-covered obelisk, a cobblestone bridge with iron spikes and a stone skull shrine with glowing green eyes.
+- **Mood:** bright, friendly and casual, like a mobile tower defense game. The river map contrasts the sunny meadow with a gloomy cursed wood, but stays light enough to play on.
+
+The new prompts keep all of this and raise the finish to match the redrawn heroes (Kingdom Rush feel, cleaner shapes, richer light).
+
+## What's in this folder
+
+| File | What it is |
+|---|---|
+| `tiles.json` | 19 items: 4 maps, 4 ground textures, 11 props. Shared style text at the top, then each item's prompt, its source file and the crop inside it. |
+| `generate_tiles.py` | The script. Python 3.8+, nothing to install. Reuses `generate_heroes.py` for the key, upload and polling, so the key works the same way. |
+| `tiles/fase1_layout.png` | Flat colour layout of the remake's map, drawn from `hoa-rust/src/map.rs` (river, blocked areas, the 3 rings, the 6 entry points). Sent as the reference for `map_fase1` until the 2023 art is found. |
+
+## The items
+
+| Kind | Items | Used by the remake now |
+|---|---|---|
+| Maps (5:4) | `map_meadow_paths`, `map_lake_meadow`, `map_river_crossing`, `map_fase1` | only `map_fase1` |
+| Textures (1:1, seamless) | `tex_grass`, `tex_sand_road`, `tex_water`, `tex_cursed_ground` | grass, sand, water |
+| Props (cut out) | apple tree, round tree, boulder, fallen log, signpost, bare tree, street lamp, obelisk, stone bridge, skull shrine, summoning circle | trees, boulder, log |
+
+## Run it on your Mac
+
+1. **Get the latest files:** `cd ~/Developing/hoa && git pull`
+2. **Put the 2021 game next to them (free, once):** `git clone --depth 1 https://github.com/mailsonmonteiro/Heroes-of-Arcana originals-2021`. It's your private repo; the folder is in `.gitignore`, so it never goes into `hoa-remake`.
+3. **Check before spending (free):** `cd hoa-art && python3 generate_tiles.py --items map_meadow_paths --dry-run`
+4. **One probe (paid, about US$0.04):** `python3 generate_tiles.py --items map_meadow_paths --variants 1`
+   It asks before spending. Results land in `output/tiles/<date-time>/`, with `index.html` showing the reference beside the new image.
+
+Your key stays where it is, in `~/Developing/hoa/.env`. Never paste it anywhere else.
+
+## Options worth knowing
+
+- `--items a,b` picks items; `--kind map|texture|prop` and `--remake-only` filter.
+- `--style-ref path.png` adds an approved image (for example the new Warrior or the first approved map) as a style reference, so everything looks like one set. Each reference adds about US$0.002.
+- `--resolution 2k` (about US$0.055 per image) for the final maps; 1k is enough to judge a probe.
+- `--scan "<Graficos Finais folder>"` lists likely map, ground and prop files from the 2023 version (free). Download the OneDrive folder first.
+- Props come back with transparent backgrounds; maps and textures come back opaque.
+
+## Cost
+
+Nano Banana 3 at 1k is US$0.036 per image plus US$0.0018 per reference image (WaveSpeed's model page, Dec 16, 2026). All 19 items once would be about US$0.72, but the plan is one probe at a time, each on your yes.
