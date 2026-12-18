@@ -1,6 +1,6 @@
 # Heroes of Arcana: reimagining the map art
 
-Prompts and a script that send the old game's map art to Google's Nano Banana on WaveSpeed and bring back redrawn versions that match the new hero art. Nothing here has been run yet; running it spends your WaveSpeed credit, one probe at a time.
+Prompts and a script that send the old game's map art to Google's Nano Banana on WaveSpeed and bring back redrawn versions that match the new hero art. Running it spends your WaveSpeed credit, one probe at a time. Two meadow probes ran on Dec 17; the second matched the 2021 colours.
 
 ## What the original "tilesets" are
 
@@ -42,6 +42,7 @@ The new prompts keep all of this and raise the finish to match the redrawn heroe
 | Kind | Items | Used by the remake now |
 |---|---|---|
 | Maps (5:4) | `map_meadow_paths`, `map_lake_meadow`, `map_river_crossing`, `map_fase1` | only `map_fase1` |
+| Ground only (5:4) | `map_fase1_ground`: the Fase 1 ground with no props, the base layer for the layered map | yes |
 | Textures (1:1, seamless) | `tex_grass`, `tex_sand_road`, `tex_water`, `tex_cursed_ground` | grass, sand, water |
 | Props (cut out) | apple tree, round tree, boulder, fallen log, signpost, bare tree, street lamp, obelisk, stone bridge, skull shrine, summoning circle | trees, boulder, log |
 
@@ -55,9 +56,21 @@ The new prompts keep all of this and raise the finish to match the redrawn heroe
 
 Your key stays where it is, in `~/Developing/hoa/.env`. Never paste it anywhere else.
 
+## Next probe: Fase 1 ground only
+
+Part of the layered map plan: the ground is one painting, and trees, rocks and the cabin come later as separate cut-out images that the game places and animates. Paid, about US$0.04 (1 image, 2 references):
+
+```
+cd ~/Developing/hoa && git checkout hoa-art/tiles.json && git pull
+cd hoa-art && python3 generate_tiles.py --items map_fase1_ground --variants 1 \
+  --style-ref output/tiles/20261217-222317/map_meadow_paths_v1.png
+```
+
+The first line drops the uncommitted colour change from the Dec 17 probe, which this version already contains word for word. The second meadow probe goes in as the style reference, with a note to take only its colours and ignore its props and left-edge strip. After each map or ground image, the script now prints `check: possible strip: ...` if it finds a straight band along an edge.
+
 ## Options worth knowing
 
-- `--items a,b` picks items; `--kind map|texture|prop` and `--remake-only` filter.
+- `--items a,b` picks items; `--kind map|ground|texture|prop` and `--remake-only` filter.
 - `--style-ref path.png` adds an approved image (for example the new Warrior or the first approved map) as a style reference, so everything looks like one set. Each reference adds about US$0.002.
 - `--resolution 2k` (about US$0.055 per image) for the final maps; 1k is enough to judge a probe.
 - `--scan "<Graficos Finais folder>"` lists likely map, ground and prop files from the 2023 version (free). Download the OneDrive folder first.
@@ -65,4 +78,4 @@ Your key stays where it is, in `~/Developing/hoa/.env`. Never paste it anywhere 
 
 ## Cost
 
-Nano Banana 3 at 1k is US$0.036 per image plus US$0.0018 per reference image (WaveSpeed's model page, Dec 16, 2026). All 19 items once would be about US$0.72, but the plan is one probe at a time, each on your yes.
+Nano Banana 3 at 1k is US$0.036 per image plus US$0.0018 per reference image (WaveSpeed's model page, Dec 16, 2026). All 20 items once would be about US$0.76, but the plan is one probe at a time, each on your yes.

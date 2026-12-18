@@ -18,7 +18,7 @@ Typical use (see TILES.md):
   python3 generate_tiles.py --scan "~/Library/CloudStorage/OneDrive-Personal/.../Graficos Finais"
 
   # Paid: one probe image
-  python3 generate_tiles.py --items map_meadow_paths --variants 1
+  python3 generate_tiles.py --items map_fase1_ground --variants 1
 """
 
 import argparse
@@ -36,7 +36,7 @@ import generate_heroes as gh  # noqa: E402  (same folder; key handling, upload, 
 
 DEFAULT_SPEC = os.path.join(HERE, "tiles.json")
 DEFAULT_ORIGINALS = os.path.join(os.path.dirname(HERE), "originals-2021", "images")
-KINDS = ("map", "texture", "prop")
+KINDS = ("map", "ground", "texture", "prop")
 SCAN_WORDS = ["mapa", "map", "fase", "tile", "tileset", "chao", "chão", "grama", "grass", "rio",
               "river", "lago", "lake", "ponte", "bridge", "arvore", "árvore", "tree", "pedra",
               "rock", "poste", "lamp", "obelisco", "cenario", "cenário", "background", "bg",
@@ -151,7 +151,10 @@ def source_path(item, originals):
 
 
 def build_prompt(spec, item, model):
-    lead = spec["keep_layout"] if item.get("uses_layout_guide") else spec["keep_original"]
+    if item.get("lead"):
+        lead = spec[item["lead"]]
+    else:
+        lead = spec["keep_layout"] if item.get("uses_layout_guide") else spec["keep_original"]
     parts = [lead, item["prompt"], spec["kind_rules"][item["kind"]], spec["style"]]
     if item["kind"] == "prop":
         if gh.MODELS[model]["transparent"]:
@@ -195,6 +198,52 @@ def scan(folders):
     print("\nOnline-only OneDrive files may not be listed until they are downloaded.")
 
 
+def edge_check(path):
+    """Flag a straight strip or band along an edge of a map, like the pale strip in the 2021 crops.
+    A straight seam shifts every row's colour the same way at one column, so the signed colour
+    step between neighbouring columns (or rows) adds up there, while painted texture cancels out.
+    Returns a short note, or "" when the edges look even."""
+    try:
+        w, h, px = read_png(path)
+    except Exception as e:  # a format the decoder can't read is not worth failing the run
+        return "edge check skipped (%s)" % e
+
+    def col_step(x):
+        d = [0, 0, 0]
+        for y in range(h):
+            r = px[y]
+            for c in range(3):
+                d[c] += r[(x + 1) * 4 + c] - r[x * 4 + c]
+        return sum(abs(v) for v in d) / h
+
+    def row_step(y):
+        a, b = px[y], px[y + 1]
+        d = [0, 0, 0]
+        for x in range(w):
+            for c in range(3):
+                d[c] += b[x * 4 + c] - a[x * 4 + c]
+        return sum(abs(v) for v in d) / w
+
+    bw, bh = max(8, w * 3 // 100), max(8, h * 3 // 100)
+    mid = sorted([col_step(x) for x in range(w * 3 // 10, w * 7 // 10, 3)]
+                 + [row_step(y) for y in range(h * 3 // 10, h * 7 // 10, 3)])
+    limit = max(6.0, 5 * mid[len(mid) // 2])
+    sides = {
+        "left": [(x, col_step(x)) for x in range(0, bw)],
+        "right": [(w - 2 - x, col_step(w - 2 - x)) for x in range(0, bw)],
+        "top": [(y, row_step(y)) for y in range(0, bh)],
+        "bottom": [(h - 2 - y, row_step(h - 2 - y)) for y in range(0, bh)],
+    }
+    bad = []
+    for side, steps in sides.items():
+        at, worst = max(steps, key=lambda t: t[1])
+        if worst > limit:
+            bad.append("%s edge, %d px in" % (side, min(at + 1, (w if side in ("left", "right") else h) - 1 - at)))
+    if abs(w / h - 1.25) > 0.002:
+        bad.append("size %dx%d is not exactly 5:4" % (w, h))
+    return ("possible strip: " + "; ".join(bad)) if bad else ""
+
+
 def write_gallery(out_dir, manifest):
     rows = []
     for item in manifest["results"]:
@@ -225,7 +274,7 @@ def main():
                     help="folder with the old game's images (default: ../originals-2021/images)")
     ap.add_argument("--scan", nargs="+", metavar="FOLDER", help="list likely map art in these folders, then stop (free)")
     ap.add_argument("--items", help="comma-separated ids, e.g. map_meadow_paths,prop_apple_tree")
-    ap.add_argument("--kind", choices=KINDS, help="only maps, textures or props")
+    ap.add_argument("--kind", choices=KINDS, help="only maps, ground layers, textures or props")
     ap.add_argument("--remake-only", action="store_true", help="only items the remake would use now")
     ap.add_argument("--model", default="nano-banana-3", choices=sorted(gh.MODELS))
     ap.add_argument("--resolution", default="1k", help="1k, 2k, 4k (8k on nano-banana-3; ignored by nano-banana)")
@@ -333,9 +382,10 @@ def main():
             refs = [url_for(ref)] + [url_for(p) for p in style_refs]
             prompt = item["prompt"]
             if len(refs) > 1:
+                note = (" " + i["style_ref_note"]) if i.get("style_ref_note") else ""
                 prompt = ("The first image is the reference described below. The other image(s) show the "
                           "new art style of the game: match their rendering, line weight and colour "
-                          "treatment.\n\n" + prompt)
+                          "treatment." + note + "\n\n" + prompt)
             for v in range(1, args.variants + 1):
                 payload = build_payload(args.model, i, prompt, refs, res)
                 pid, outputs = gh.submit_and_wait(args.model, payload, key)
@@ -347,6 +397,11 @@ def main():
                     gh.download(out_url, dest)
                     item["files"].append(dest)
                     print("    saved %s" % dest)
+                    if i["kind"] in ("map", "ground"):
+                        note = edge_check(dest)
+                        if note:
+                            item.setdefault("edge_warnings", []).append(note)
+                            print("    check: %s" % note)
         except Exception as e:  # keep going with the other items
             item["error"] = gh.redact(str(e), key)
             print("    failed: %s" % item["error"])
