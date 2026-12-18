@@ -1,11 +1,13 @@
 //! Heroes of Arcana, Rust remake. First playable slice.
 
+mod ambient;
 mod battle;
 mod data;
 mod draw;
 mod map;
 mod rng;
 mod run;
+mod scenery;
 mod waves_table;
 #[cfg(test)]
 mod sim_tests;
@@ -89,12 +91,41 @@ fn sacrifice_rect(pos: Vec2) -> Rect {
     Rect::new(pos.x - 52.0, pos.y - 50.0, 104.0, 22.0)
 }
 
+const BLIT_VERTEX: &str = r#"#version 100
+attribute vec3 position;
+attribute vec2 texcoord;
+varying lowp vec2 uv;
+uniform mat4 Model;
+uniform mat4 Projection;
+void main() {
+    gl_Position = Projection * Model * vec4(position, 1);
+    uv = texcoord;
+}
+"#;
+
+const BLIT_FRAGMENT: &str = r#"#version 100
+varying lowp vec2 uv;
+uniform sampler2D Texture;
+void main() {
+    gl_FragColor = vec4(texture2D(Texture, uv).rgb, 1.0);
+}
+"#;
+
 #[macroquad::main(window_conf)]
 async fn main() {
     let target = render_target(VIEW_W as u32 * 2, VIEW_H as u32 * 2);
     target.texture.set_filter(FilterMode::Linear);
     let mut cam = Camera2D::from_display_rect(Rect::new(0.0, 0.0, VIEW_W, VIEW_H));
     cam.render_target = Some(target.clone());
+
+    // The scene is drawn into `target` with alpha blending, which leaves the
+    // target's alpha below 1 wherever something see-through was drawn. Copy it
+    // to the screen fully opaque, or those spots would show the black behind.
+    let blit = load_material(
+        ShaderSource::Glsl { vertex: BLIT_VERTEX, fragment: BLIT_FRAGMENT },
+        MaterialParams { pipeline_params: PipelineParams { color_blend: None, ..Default::default() }, ..Default::default() },
+    )
+    .ok();
 
     let mut app = App::new();
     let obstacles = obstacles();
@@ -109,6 +140,11 @@ async fn main() {
         let rclick = is_mouse_button_pressed(MouseButton::Right);
         let dt = get_frame_time().min(1.0 / 20.0);
         app.time += dt;
+        ambient::tick(&obstacles, dt);
+        if is_key_pressed(KeyCode::M) {
+            let on = ambient::toggle();
+            app.toast = Some((format!("Map motion {}", if on { "on" } else { "off" }), 1.5));
+        }
 
         set_camera(&cam);
         clear_background(BLACK);
@@ -133,6 +169,9 @@ async fn main() {
 
         set_default_camera();
         clear_background(Color::new(0.06, 0.05, 0.04, 1.0));
+        if let Some(m) = &blit {
+            gl_use_material(m);
+        }
         draw_texture_ex(
             &target.texture,
             ox,
@@ -140,6 +179,7 @@ async fn main() {
             WHITE,
             DrawTextureParams { dest_size: Some(vec2(VIEW_W * scale, VIEW_H * scale)), flip_y: true, ..Default::default() },
         );
+        gl_use_default_material();
         next_frame().await;
     }
 }
@@ -157,12 +197,12 @@ fn title_screen(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: bool)
     let lines = [
         "Protect your Summoner. If it falls, the run ends.",
         "Click a card, then click the field to summon a hero or cast a spell.",
-        "Clerics must stand on an empty golden ring. Rings are Arcana wells.",
+        "Clerics must stand on an empty Arcana well (the glowing circles).",
         "Monsters come from 6 spots around the map and go for the nearest unit.",
         "Click a hero to sacrifice it for +50 Arcana (or right-click it).",
         "Unspent Arcana turns into crystals. Crystals buy runes and cards.",
         "Clear 8 stages. Your score is every crystal you collected.",
-        "Keys: 1-7 cards, Esc cancel, Space pause, F or S speed 20x, N start.",
+        "Keys: 1-7 cards, Esc cancel, Space pause, F/S speed 20x, N start, M map motion.",
     ];
     for (i, l) in lines.iter().enumerate() {
         text_c(l, 400.0, 262.0 + i as f32 * 25.0, 19.0, Color::new(0.95, 0.93, 0.85, 1.0));
@@ -261,26 +301,37 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
         }
     }
 
-    // ---- draw world
-    draw_map(&b.obstacles, b.time);
+    // ---- draw world: ground, wells, then props and actors by where their feet are
+    ambient::draw_ground();
+    draw_spawn_marks(app.time);
     let cleric_selected = app.selected_card.map(|i| b.hand[i].kind == CardKind::Cleric).unwrap_or(false);
     for (i, r) in b.rings.iter().enumerate() {
-        draw_ring(r, b.time, cleric_selected && !b.ring_occupied(i));
+        let occupied = b.ring_occupied(i);
+        draw_ring(i, r, occupied, cleric_selected && !occupied);
     }
+    let mut actors: Vec<(Vec2, f32, bool)> = Vec::new();
     let mut drawables: Vec<(f32, u8, usize)> = Vec::new();
     for (i, u) in b.units.iter().enumerate() {
-        drawables.push((u.pos.y, 0, i));
+        actors.push((u.pos, u.radius(), false));
+        drawables.push((u.pos.y + u.radius() * 0.8, 0, i));
     }
     for (i, e) in b.enemies.iter().enumerate() {
-        drawables.push((e.pos.y, 1, i));
+        actors.push((e.pos, e.radius(), true));
+        drawables.push((e.pos.y + e.radius() * 0.8, 1, i));
+    }
+    ambient::update_cover(&actors);
+    for i in 0..ambient::prop_count() {
+        drawables.push((ambient::prop_foot_y(i), 2, i));
     }
     drawables.sort_by(|a, b| a.0.total_cmp(&b.0));
     for (_, kind, i) in drawables {
-        if kind == 0 {
-            let u = &b.units[i];
-            draw_unit(u, app.selected_hero == Some(u.id));
-        } else {
-            draw_enemy(&b.enemies[i]);
+        match kind {
+            0 => {
+                let u = &b.units[i];
+                draw_unit(u, app.selected_hero == Some(u.id));
+            }
+            1 => draw_enemy(&b.enemies[i]),
+            _ => ambient::draw_prop(i),
         }
     }
     for p in &b.projectiles {
@@ -289,6 +340,7 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
     for e in &b.effects {
         draw_effect(e);
     }
+    ambient::draw_sky();
 
     // ---- top bar
     draw_rectangle(0.0, 0.0, 330.0, 26.0, Color::new(0.1, 0.07, 0.05, 0.6));

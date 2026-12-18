@@ -13,7 +13,6 @@ pub const WOOD: Color = Color::new(0.36, 0.23, 0.13, 1.0);
 pub const WOOD_DARK: Color = Color::new(0.24, 0.15, 0.08, 1.0);
 pub const ARCANE: Color = Color::new(0.30, 0.62, 1.0, 1.0);
 pub const GILT: Color = Color::new(0.98, 0.78, 0.25, 1.0);
-pub const GRASS: Color = Color::new(0.40, 0.66, 0.30, 1.0);
 
 pub fn text(s: &str, x: f32, y: f32, size: f32, c: Color) {
     draw_text(s, x, y, size, c);
@@ -60,62 +59,20 @@ pub fn panel(r: Rect) {
 
 // ------------------------------------------------------------------ map
 
-pub fn draw_map(obstacles: &[Obstacle], time: f32) {
-    draw_rectangle(0.0, 0.0, VIEW_W, VIEW_H, GRASS);
-    // Grass speckles.
-    for i in 0..170 {
-        let x = ((i * 97) % 800) as f32;
-        let y = ((i * 53 + (i / 7) * 31) % 640) as f32;
-        draw_circle(x, y, 2.0, Color::new(0.35, 0.60, 0.26, 1.0));
-    }
-    // Light dirt where the river can be crossed (the gap at y 120-160).
-    draw_rectangle(420.0, 118.0, 80.0, 44.0, Color::new(0.85, 0.74, 0.50, 1.0));
-    let bank = Color::new(0.80, 0.72, 0.48, 1.0);
-    let water = Color::new(0.20, 0.50, 0.85, 1.0);
-    for o in obstacles.iter().filter(|o| o.kind == ObstacleKind::River) {
-        let r = o.rect;
-        draw_rectangle(r.x - 3.0, r.y - 3.0, r.w + 6.0, r.h + 6.0, bank);
-    }
-    for o in obstacles.iter().filter(|o| o.kind == ObstacleKind::River) {
-        let r = o.rect;
-        draw_rectangle(r.x, r.y, r.w, r.h, water);
-        let mut y = r.y.max(0.0) + ((time * 30.0) % 24.0);
-        while y < r.y + r.h - 4.0 {
-            draw_line(r.x + 8.0, y, r.x + 20.0, y + 2.0, 2.0, Color::new(0.55, 0.78, 1.0, 0.8));
-            y += 24.0;
-        }
-    }
-    // Props: each collision rectangle drawn as a clump of trees and rocks.
-    for (n, o) in obstacles.iter().filter(|o| o.kind == ObstacleKind::Prop).enumerate() {
-        let r = o.rect;
-        draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.20, 0.42, 0.20, 1.0));
-        let step = 24.0;
-        let mut yy = r.y + 12.0;
-        let mut k = n;
-        while yy < r.y + r.h + 4.0 {
-            let mut xx = r.x + 12.0;
-            while xx < r.x + r.w + 4.0 {
-                let rad = (r.w.min(r.h) * 0.5).min(14.0).max(7.0);
-                let p = vec2(xx.min(r.x + r.w - rad * 0.6), yy.min(r.y + r.h - rad * 0.6));
-                if k % 5 == 3 {
-                    draw_circle(p.x, p.y, rad + 1.5, INK);
-                    draw_circle(p.x, p.y, rad, Color::new(0.55, 0.55, 0.58, 1.0));
-                    draw_circle(p.x - rad * 0.3, p.y - rad * 0.3, rad * 0.4, Color::new(0.68, 0.68, 0.70, 1.0));
-                } else {
-                    draw_circle(p.x, p.y, rad + 1.5, INK);
-                    draw_circle(p.x, p.y, rad, Color::new(0.16, 0.45, 0.20, 1.0));
-                    draw_circle(p.x - rad * 0.3, p.y - rad * 0.3, rad * 0.5, Color::new(0.24, 0.56, 0.26, 1.0));
-                }
-                k += 1;
-                xx += step;
-            }
-            yy += step;
-        }
-    }
-    // Checkpoints where monsters appear.
-    for p in spawn_points() {
-        draw_ellipse(p.x, p.y, 13.0, 9.0, 0.0, Color::new(0.35, 0.12, 0.30, 0.55));
-        draw_ellipse_lines(p.x, p.y, 13.0, 9.0, 0.0, 2.0, Color::new(0.85, 0.3, 0.6, 0.8));
+/// The map with everything on it, for screens without a battle.
+pub fn draw_map(obstacles: &[Obstacle], _time: f32) {
+    let _ = obstacles;
+    crate::ambient::draw_ground();
+    crate::ambient::draw_all_props();
+    crate::ambient::draw_sky();
+}
+
+/// Where monsters walk in: a faint dusky mark at each of the 6 checkpoints.
+pub fn draw_spawn_marks(time: f32) {
+    for (i, p) in spawn_points().iter().enumerate() {
+        let pulse = 0.5 + 0.5 * (time * 1.3 + i as f32).sin();
+        draw_ellipse(p.x, p.y, 14.0, 9.5, 0.0, Color::new(0.30, 0.10, 0.28, 0.22 + 0.08 * pulse));
+        draw_ellipse_lines(p.x, p.y, 14.0, 9.5, 0.0, 1.5, Color::new(0.80, 0.35, 0.65, 0.35 + 0.2 * pulse));
     }
 }
 
@@ -125,17 +82,11 @@ pub fn draw_range(c: Vec2, range: f32, fill: f32, line: f32) {
     draw_ellipse_lines(c.x, c.y, range, range * PERSPECTIVE, 0.0, 1.5, Color::new(1.0, 1.0, 1.0, line));
 }
 
-pub fn draw_ring(r: &Ring, time: f32, highlight: bool) {
-    let frac = r.arcana as f32 / RING_ARCANA as f32;
-    let pulse = (time * 3.0).sin() * 1.5;
-    let (w, h) = (RING_HALF.x, RING_HALF.y);
-    draw_ellipse(r.pos.x, r.pos.y, w, h, 0.0, Color::new(0.30, 0.62, 1.0, 0.18 + 0.3 * frac));
-    draw_ellipse_lines(r.pos.x, r.pos.y, w + pulse * 0.3, h + pulse * 0.2, 0.0, 4.0, GILT);
-    draw_ellipse_lines(r.pos.x, r.pos.y, w - 6.0, h - 4.0, 0.0, 1.5, Color::new(1.0, 0.9, 0.5, 0.8));
-    if highlight {
-        draw_ellipse_lines(r.pos.x, r.pos.y, w + 6.0 + pulse, h + 5.0 + pulse, 0.0, 3.0, WHITE);
-    }
-    text_outline(&format!("{}", r.arcana), r.pos.x, r.pos.y + h + 16.0, 16.0, Color::new(0.75, 0.88, 1.0, 1.0));
+/// An Arcana well: the moving light comes from ambient.rs, the number of
+/// Arcana left is written under it as before.
+pub fn draw_ring(i: usize, r: &Ring, occupied: bool, highlight: bool) {
+    crate::ambient::draw_well(i, r.arcana, RING_ARCANA, occupied, highlight);
+    text_outline(&format!("{}", r.arcana), r.pos.x, r.pos.y + RING_HALF.y + 16.0, 16.0, Color::new(0.75, 0.88, 1.0, 1.0));
 }
 
 // --------------------------------------------------------------- actors

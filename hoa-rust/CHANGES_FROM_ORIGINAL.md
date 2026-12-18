@@ -32,6 +32,26 @@ This file only covers the remake's changes.
 - A purple ring shows the cursed area on each hit.
 - Code: `curse_area` and `CURSE_RADIUS` (src/data.rs). Test: `curse_hits_an_area`.
 
+### 3. Painted Fase 1 map with moving layers (2026-12-18)
+- Original: the Fase 1 map is a flat painted picture with trees and rocks
+  drawn into it. Trees turn see-through when a hero or monster walks behind
+  them, so the scene reads as 3D.
+- Remake: a new painted ground picture (redrawn with Nano Banana) with the
+  trees, rocks and cabin drawn as separate sprites on the same 29 blocked
+  spots, so paths and collision are unchanged.
+- Depth: heroes, monsters, trees and rocks are drawn by where their feet
+  are. A tree or rock turns see-through while a hero or monster stands
+  behind it, as in the original.
+- Motion (looks only, no effect on play): trees sway, river glints flow,
+  chimney smoke, cloud shadows, butterflies, a bird flock now and then,
+  pollen, and trees shake when a monster brushes past. Key M turns it off.
+- Arcana wells are pale glowing ground ringed by crystals that heroes stand
+  on, not pools. Their glow fades as their Arcana runs down, they flash when
+  Arcana is drawn, and they sparkle when a Cleric arrives. The free wells
+  pulse when a Cleric card is selected.
+- No numbers, rules or collision changed. Code: src/scenery.rs,
+  src/ambient.rs, draw calls in src/draw.rs and src/main.rs.
+
 ## Choices made where the original was unclear or incomplete
 
 These came before this log started and are listed so nothing is hidden.
