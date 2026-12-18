@@ -66,7 +66,7 @@ cd hoa-art && python3 generate_tiles.py --items map_fase1_ground --variants 1 \
   --style-ref output/tiles/20261217-222317/map_meadow_paths_v1.png
 ```
 
-The first line drops the uncommitted colour change from the Dec 17 probe, which this version already contains word for word. The second meadow probe goes in as the style reference, with a note to take only its colours and ignore its props and left-edge strip. After each map or ground image, the script now prints `check: possible strip: ...` if it finds a straight band along an edge.
+The first line drops the uncommitted colour change from the Dec 17 probe, which this version already contains word for word. The second meadow probe goes in as the style reference, with a note to take only its colours and ignore its props and left-edge strip. The three summoning spots are painted as glowing Arcana wells (blue pool, carved rim with golden runes, small crystals), kept flat so a hero can stand on them; the game adds the moving light on top. After each map or ground image, the script now prints `check: possible strip: ...` if it finds a straight band along an edge.
 
 ## Options worth knowing
 
