@@ -122,6 +122,14 @@ pub fn unit_color(kind: UnitKind) -> Color {
 }
 
 pub fn draw_hero_icon(kind: UnitKind, pos: Vec2, r: f32, facing: Vec2, flash: f32) {
+    if crate::sprites::draw_icon(kind, pos, r) {
+        return;
+    }
+    draw_hero_shape(kind, pos, r, facing, flash);
+}
+
+/// The placeholder shape for a hero, used until its sheet is imported.
+pub fn draw_hero_shape(kind: UnitKind, pos: Vec2, r: f32, facing: Vec2, flash: f32) {
     let body = unit_color(kind);
     // Props behind the body.
     match kind {
@@ -183,14 +191,18 @@ pub fn draw_hero_icon(kind: UnitKind, pos: Vec2, r: f32, facing: Vec2, flash: f3
     }
 }
 
-pub fn draw_unit(u: &Unit, selected: bool) {
+/// `target`: where the unit's living target stands. `drawing`: it stands on
+/// a well that still has Arcana. Both only pick the animation and facing.
+pub fn draw_unit(u: &Unit, selected: bool, target: Option<Vec2>, drawing: bool, time: f32) {
     if selected && u.range > 0.0 && !u.is_worker() {
         draw_range(u.pos, u.range, 0.08, 0.5);
     }
     if u.curse_stacks > 0 {
         draw_circle_lines(u.pos.x, u.pos.y, u.radius() + 6.0, 2.0, Color::new(0.6, 0.2, 0.8, 0.8));
     }
-    draw_hero_icon(u.kind, u.pos, u.radius(), u.facing, u.flash);
+    if !crate::sprites::draw_unit_sprite(u, target, drawing, time) {
+        draw_hero_shape(u.kind, u.pos, u.radius(), u.facing, u.flash);
+    }
     let col = if u.is_summoner() { ARCANE } else { Color::new(0.35, 0.85, 0.35, 1.0) };
     hp_bar(u.pos + vec2(0.0, u.radius() + 7.0), if u.is_summoner() { 38.0 } else { 26.0 }, u.hp / u.max_hp, col);
 }

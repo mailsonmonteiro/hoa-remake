@@ -53,6 +53,10 @@ impl Unit {
     pub fn is_summoner(&self) -> bool {
         self.kind == UnitKind::Summoner
     }
+    /// True once the unit has landed at least one attack (for drawing only).
+    pub fn has_attacked(&self) -> bool {
+        self.hit_done
+    }
     pub fn is_worker(&self) -> bool {
         self.kind == UnitKind::Hero(CardKind::Cleric)
     }

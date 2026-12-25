@@ -52,6 +52,42 @@ This file only covers the remake's changes.
 - No numbers, rules or collision changed. Code: src/scenery.rs,
   src/ambient.rs, draw calls in src/draw.rs and src/main.rs.
 
+### 4. Animated heroes (2026-12-24)
+- Original: heroes are animated sprites; each attack's damage lands on a
+  set frame of its animation.
+- Remake: the five heroes in play (Summoner, Archer, Warrior, Mage, Cleric)
+  get new animations drawn from the original art. The drawn blow lands on
+  the same frame as the damage: the wind-up is fitted to each hero's hit
+  frame, the follow-through is sped up when the next attack comes sooner
+  (the Warrior swings every 0.45 s), and heroes idle between attacks. They
+  face left or right toward their target. The Cleric loops its animation
+  while drawing Arcana, timed to each draw.
+- Sheets: 256 px cells at 20 fps, cut from the new animations (repo
+  hoa-art/sheets, commit 1e5fae8), imported with tools/import_sheets.py.
+  Each frame carries its own shadow.
+- Size (Dec 24, his ask: heroes were out of proportion with the map): a
+  resting hero is drawn about 19 to 25 px tall and the Summoner about 28 px,
+  smaller than the trees and cabin and a little bigger than a slime. Card
+  and menu icons keep their size.
+- Depth sorting and see-through trees work as before (feet position is
+  unchanged). A hero with no sheet is still drawn from shapes.
+- Facing (Dec 24, his ask, "just like the original game"): heroes always
+  mirror toward their target's side, while winding up, swinging and idling.
+  When the target is nearly straight above or below, a hero keeps the side
+  it already faces instead of turning back to the right.
+- Effects (Dec 24, his ask): when a sheet comes with a separate effect
+  layer, the effect points to the closest of 8 directions toward the
+  target. Parts that can turn (streaks, stars) turn with it, mirrored on the
+  left so they are never upside down; upright parts (a light pillar, ice)
+  move to that side and stay upright. The Archer's effect stops at the
+  release, since its real arrow flies to the target. The body animation is
+  unchanged. Until those sheets arrive, the effects drawn into today's
+  sheets mirror with the hero.
+- Looks only: no numbers, rules or timings changed.
+- Code: src/sprites.rs (player), src/hero_sheets.rs (written by
+  tools/import_sheets.py), draw calls in src/draw.rs and src/main.rs.
+  Tests: sprites::tests.
+
 ## Choices made where the original was unclear or incomplete
 
 These came before this log started and are listed so nothing is hidden.

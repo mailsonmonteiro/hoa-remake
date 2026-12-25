@@ -8,6 +8,8 @@ mod map;
 mod rng;
 mod run;
 mod scenery;
+mod sprites;
+mod hero_sheets;
 mod waves_table;
 #[cfg(test)]
 mod sim_tests;
@@ -328,7 +330,12 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
         match kind {
             0 => {
                 let u = &b.units[i];
-                draw_unit(u, app.selected_hero == Some(u.id));
+                let target = u
+                    .target
+                    .and_then(|id| b.enemies.iter().find(|e| e.id == id && e.hp > 0.0))
+                    .map(|e| e.pos);
+                let drawing = u.ring.map(|r| b.rings[r].arcana > 0).unwrap_or(false);
+                draw_unit(u, app.selected_hero == Some(u.id), target, drawing, app.time);
             }
             1 => draw_enemy(&b.enemies[i]),
             _ => ambient::draw_prop(i),
