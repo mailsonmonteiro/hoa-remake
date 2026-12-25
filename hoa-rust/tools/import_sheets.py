@@ -1,7 +1,10 @@
 """Import the animated hero sheets into the game (change 4, looks only).
 
-Usage: python3 -I tools/import_sheets.py <sheets folder>
+Usage: python3 -I tools/import_sheets.py <sheets folder> [<fallback folder>]
        python3 -I tools/import_sheets.py --clear
+
+A hero missing from the first folder's sheets.json is taken from the
+fallback folder (the 8-direction sheets leave the Cleric in hoa-art/sheets).
 
 Reads <sheets folder>/sheets.json and the PNGs it names, checks them, copies
 the PNGs to assets/heroes/<hero>.png and writes src/hero_sheets.rs. --clear
@@ -186,10 +189,18 @@ def main():
     if len(sys.argv) == 2 and sys.argv[1] == "--clear":
         write_empty()
         return
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         raise SystemExit(__doc__)
     src = os.path.abspath(sys.argv[1])
     spec = json.load(open(os.path.join(src, "sheets.json"), encoding="utf-8"))
+    srcs = {}
+    if len(sys.argv) == 3:
+        fb = os.path.abspath(sys.argv[2])
+        fspec = json.load(open(os.path.join(fb, "sheets.json"), encoding="utf-8"))
+        for k, v in fspec.get("heroes", {}).items():
+            if k not in spec.get("heroes", {}):
+                spec.setdefault("heroes", {})[k] = v
+                srcs[k] = fb
     fps = float(spec.get("fps", 20))
     cell_default = spec.get("cell", [256, 256])
     heroes = spec.get("heroes", {})
@@ -203,7 +214,10 @@ def main():
         if not h:
             print(f"{hero}: no sheet, stays a shape")
             continue
-        png = os.path.join(src, h["file"])
+        hsrc = srcs.get(hero, src)
+        if "file" not in h and isinstance(h.get("body"), dict):
+            h["file"] = h["body"]["file"]
+        png = os.path.join(hsrc, h["file"])
         if not os.path.isfile(png):
             raise SystemExit(f"{hero}: {png} not found")
         w, hgt, ct = png_size(png)
@@ -236,14 +250,15 @@ def main():
                 raise SystemExit(f"{hero}: needs an attack clip with its hit frame")
         base = attack or work or idle
         anchor = h.get("anchor") or bottom_centre(png, cell, columns, int(base["start"]), int(base["count"]))
-        faces = h.get("faces", "right")
+        faces = str(h.get("faces", "right")).strip().lower()
+        faces = "left" if faces.startswith("left") else ("right" if faces.startswith("right") else faces)
         if faces not in ("right", "left"):
             raise SystemExit(f"{hero}: faces must be right or left")
         dest = os.path.join(ASSETS, f"{hero}.png")
         shutil.copyfile(png, dest)
         fx_items = []
         for e in effect_entries(h):
-            fpng = os.path.join(src, e["file"])
+            fpng = os.path.join(hsrc, e["file"])
             if not os.path.isfile(fpng):
                 raise SystemExit(f"{hero}: effect sheet {fpng} not found")
             fw, fh, fct = png_size(fpng)
@@ -260,9 +275,18 @@ def main():
             # out from it.
             body_h = float(h.get("body_height", cell[1] * 0.35))
             middle = [anchor[0], anchor[1] - body_h / 2]
-            pivot = e.get("pivot") or e.get("rotate_pivot") or e.get("rotation_pivot") or middle
+            starts = e.get("start") or []
+            first_start = starts[0] if starts and isinstance(starts[0], list) else (starts if starts else None)
+            if rotates:
+                pivot = e.get("pivot") or e.get("rotate_pivot") or e.get("rotation_pivot") or middle
+            else:
+                # An upright effect sits on the ground: move it out from the
+                # feet so its ground point lands on the aimed side.
+                pivot = e.get("pivot") or anchor
             pivot = [round(float(v), 1) for v in pivot]
-            centre = e.get("centre") or e.get("center") or fx_centre(fpng, cell, fcols, start, count) or pivot
+            centre = (e.get("centre") or e.get("center")
+                      or (first_start if (first_start and not rotates) else None)
+                      or fx_centre(fpng, cell, fcols, start, count) or pivot)
             rects = ", ".join(f"[{(i % fcols) * cell[0]}, {(i // fcols) * cell[1]}, {cell[0]}, {cell[1]}]"
                               for i in range(start, start + count))
             until_hit = bool(e.get("until_hit", hero == "archer"))

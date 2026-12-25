@@ -13,9 +13,14 @@ pub const SACRIFICE_ARCANA: i32 = 50;
 pub const MIN_UNIT_GAP: f32 = 25.0;
 pub const ENEMY_ATTACK_DELAY: f32 = 2.0;
 pub const INTEREST: f32 = 0.20;
-pub const REROLL_COST: i32 = 10;
-/// The only "next stage" button in the original adds 3 to the challenge level.
-pub const CHALLENGE_STEP: u32 = 3;
+/// REMAKE CHANGE 7: interest never pays more than this per stage.
+pub const INTEREST_CAP: i32 = 50;
+/// REMAKE CHANGE 11 (the designer's number): battle fervor. Each unspent Arcana
+/// pays this many crystals. Arcana left in the wells still pays 1.
+pub const BATTLE_FERVOR: f32 = 1.2;
+/// REMAKE CHANGE 12 (the designer's choice): Arcana a Cleric draws from its well
+/// every 5 s. The original drew 2.
+pub const CLERIC_DRAW: i32 = 5;
 /// Attack animation: the cooldown restarts at frame 29 (60 frames per second).
 pub const ATTACK_END_FRAME: f32 = 29.0;
 pub const MONSTER_RANGE: f32 = 30.0;
@@ -34,6 +39,10 @@ pub enum CardKind {
     Endurance,
     Curse,
     EagleEyes,
+    // Evolutions (REMAKE CHANGE 8): the original's unused heroes.
+    Hunter,
+    Barbarian,
+    FireMage,
 }
 
 impl CardKind {
@@ -48,12 +57,16 @@ impl CardKind {
             CardKind::Endurance => "Endurance",
             CardKind::Curse => "Curse",
             CardKind::EagleEyes => "Eagle Eyes",
+            CardKind::Hunter => "Hunter",
+            CardKind::Barbarian => "Barbarian",
+            CardKind::FireMage => "Fire Mage",
         }
     }
 
     pub fn base_cost(self) -> i32 {
         match self {
             CardKind::Archer | CardKind::Warrior | CardKind::Mage | CardKind::Cleric => 50,
+            CardKind::Hunter | CardKind::Barbarian | CardKind::FireMage => 50,
             // Costs 1 "sphere" in the file, paid from a legacy counter, not from
             // Arcana: it's free, but you need at least 1 Arcana to pick it.
             CardKind::Thunder => 0,
@@ -63,7 +76,40 @@ impl CardKind {
     }
 
     pub fn is_hero(self) -> bool {
-        matches!(self, CardKind::Archer | CardKind::Warrior | CardKind::Mage | CardKind::Cleric)
+        self.is_fighter() || self == CardKind::Cleric
+    }
+
+    /// Heroes that attack.
+    pub fn is_fighter(self) -> bool {
+        matches!(
+            self,
+            CardKind::Archer
+                | CardKind::Warrior
+                | CardKind::Mage
+                | CardKind::Hunter
+                | CardKind::Barbarian
+                | CardKind::FireMage
+        )
+    }
+
+    /// What the centaur can turn this card into.
+    pub fn evolution(self) -> Option<CardKind> {
+        match self {
+            CardKind::Archer => Some(CardKind::Hunter),
+            CardKind::Warrior => Some(CardKind::Barbarian),
+            CardKind::Mage => Some(CardKind::FireMage),
+            _ => None,
+        }
+    }
+
+    /// The base hero an evolved hero comes from (itself otherwise).
+    pub fn base_form(self) -> CardKind {
+        match self {
+            CardKind::Hunter => CardKind::Archer,
+            CardKind::Barbarian => CardKind::Warrior,
+            CardKind::FireMage => CardKind::Mage,
+            k => k,
+        }
     }
 
     pub fn blurb(self) -> &'static str {
@@ -71,12 +117,15 @@ impl CardKind {
             CardKind::Archer => "Homing arrows",
             CardKind::Warrior => "Regenerates 1 HP/s",
             CardKind::Mage => "Magic strike",
-            CardKind::Cleric => "On a golden ring: +2 Arcana / 5s",
-            CardKind::Thunder => "Free. 3 charges: 5 dmg in 100",
+            CardKind::Cleric => "Stands on a well: +5 Arcana every 5 s",
+            CardKind::Thunder => "Free: 5 damage around, 3 uses",
             CardKind::Cure => "Restore up to 150 HP",
-            CardKind::Endurance => "+100 max HP, +1 regen",
-            CardKind::Curse => "-1 dmg, hits curse an area: +50% dmg taken",
+            CardKind::Endurance => "+100 max HP, heals 1 HP/s",
+            CardKind::Curse => "-1 damage. Its hits curse an area: +50% taken",
             CardKind::EagleEyes => "+30 range",
+            CardKind::Hunter => "Two arrows, 40% crit x1.5",
+            CardKind::Barbarian => "25% chance to stun around",
+            CardKind::FireMage => "Fire splashes 25% around",
         }
     }
 }
@@ -107,10 +156,22 @@ pub fn base_hero(kind: CardKind) -> HeroStats {
         CardKind::Archer => HeroStats { hp: 70.0, dmg: 7.0, delay: 1.15, range: 140.0, regen: 0.0, hit_frame: 19.0 },
         CardKind::Warrior => HeroStats { hp: 100.0, dmg: 5.0, delay: 0.45, range: 70.0, regen: 1.0, hit_frame: 23.0 },
         CardKind::Mage => HeroStats { hp: 55.0, dmg: 14.0, delay: 1.75, range: 110.0, regen: 0.0, hit_frame: 25.0 },
+        // Damage, delay, range and hit frame are the original's unused objects;
+        // it has no HP for them, so HP (and the Barbarian's regen) are START values.
+        CardKind::Hunter => HeroStats { hp: 85.0, dmg: 8.0, delay: 0.9, range: 225.0, regen: 0.0, hit_frame: 12.0 },
+        CardKind::Barbarian => HeroStats { hp: 140.0, dmg: 25.0, delay: 0.7, range: 100.0, regen: 1.0, hit_frame: 12.0 },
+        CardKind::FireMage => HeroStats { hp: 70.0, dmg: 24.0, delay: 1.6, range: 200.0, regen: 0.0, hit_frame: 20.0 },
         CardKind::Cleric => HeroStats { hp: 60.0, dmg: 0.0, delay: 5.0, range: 0.0, regen: 0.0, hit_frame: 0.0 },
         _ => HeroStats { hp: 0.0, dmg: 0.0, delay: 1.0, range: 0.0, regen: 0.0, hit_frame: 0.0 },
     }
 }
+
+/// Hunter: chance and multiplier of a critical arrow, and the gap between its two arrows.
+pub const HUNTER_CRIT: (f32, f32) = (0.4, 1.5);
+/// Barbarian: chance per hit, reach in px and seconds of the stun.
+pub const BARBARIAN_STUN: (f32, f32, f32) = (0.25, 300.0, 1.5);
+/// Fire Mage: share of the damage that splashes, and how far (START value).
+pub const FIRE_SPLASH: (f32, f32) = (0.25, 60.0);
 
 /// One card instance in the deck. Runes upgrade a single instance.
 #[derive(Clone, Debug)]
@@ -186,7 +247,7 @@ impl RuneStat {
     pub fn fits(self, kind: CardKind) -> bool {
         match self {
             RuneStat::Damage | RuneStat::Range | RuneStat::AttackSpeed => {
-                matches!(kind, CardKind::Archer | CardKind::Warrior | CardKind::Mage)
+                kind.is_fighter()
             }
             RuneStat::Health | RuneStat::Cost => kind.is_hero(),
         }
@@ -204,8 +265,8 @@ pub fn rune_text(tier: u8, stat: RuneStat) -> (String, String) {
         RuneStat::Cost => format!("Cost -{}", if t2 { 20 } else { 10 }),
     };
     let fits = match stat {
-        RuneStat::Health | RuneStat::Cost => "Heroes, Cleric",
-        _ => "Archer, Warrior, Mage",
+        RuneStat::Health | RuneStat::Cost => "hero",
+        _ => "fighting hero",
     };
     (gain, fits.to_string())
 }
@@ -229,6 +290,10 @@ pub enum EnemyKind {
     Baby,
     Fighter,
     Demon,
+    // Bosses (REMAKE CHANGE 5), built from the original's unused monsters.
+    SlimeKing,
+    SkullLord,
+    ElderBeholder,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -251,13 +316,53 @@ impl EnemyKind {
             EnemyKind::Baby => EnemyStats { hp: 24.0, speed: 100.0, dmg: 2.0, reward: 1, radius: 8.0, res: 0.0 },
             EnemyKind::Fighter => EnemyStats { hp: 100.0, speed: 100.0, dmg: 4.0, reward: 3, radius: 12.0, res: 0.0 },
             EnemyKind::Demon => EnemyStats { hp: 250.0, speed: 100.0, dmg: 10.0, reward: 5, radius: 16.0, res: 0.10 },
+            EnemyKind::SlimeKing => EnemyStats { hp: 650.0, speed: 20.0, dmg: 10.0, reward: 50, radius: 22.0, res: 0.0 },
+            EnemyKind::SkullLord => EnemyStats { hp: 2200.0, speed: 50.0, dmg: 20.0, reward: 50, radius: 20.0, res: 0.10 },
+            EnemyKind::ElderBeholder => EnemyStats { hp: 5000.0, speed: 35.0, dmg: 25.0, reward: 50, radius: 24.0, res: 0.10 },
+        }
+    }
+
+    pub fn is_boss(self) -> bool {
+        matches!(self, EnemyKind::SlimeKing | EnemyKind::SkullLord | EnemyKind::ElderBeholder)
+    }
+
+    /// How close it must be to hit (the Beholder gazes from afar).
+    pub fn reach(self) -> f32 {
+        match self {
+            EnemyKind::SlimeKing | EnemyKind::SkullLord => 38.0,
+            EnemyKind::ElderBeholder => 75.0,
+            _ => MONSTER_RANGE,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            EnemyKind::Baby => "Slime Baby",
+            EnemyKind::Fighter => "Slime Fighter",
+            EnemyKind::Demon => "Slime Demon",
+            EnemyKind::SlimeKing => "Slime King",
+            EnemyKind::SkullLord => "Skull Lord",
+            EnemyKind::ElderBeholder => "Elder Beholder",
         }
     }
 }
 
+/// Slime King: every quarter of its health lost, it spits out this many Babies.
+pub const SLIME_KING_BABIES: usize = 3;
+/// Skull Lord: heals every monster near it (the original Skull Archer's skill):
+/// HP, reach, every so many seconds.
+pub const SKULL_HEAL: (f32, f32, f32) = (5.0, 100.0, 2.0);
+/// Elder Beholder: monsters near it take 25% less damage (the original Blue
+/// Beholder's skill): share, reach.
+pub const BEHOLDER_SHIELD: (f32, f32) = (0.25, 100.0);
+/// Curse can lower a boss's resistance by at most this much (START value).
+pub const BOSS_CURSE_CAP: f32 = 1.0;
+/// A stun lasts this share of its time on a boss (START value).
+pub const BOSS_STUN: f32 = 0.5;
+
 /// Wave difficulty tiers per stage, from the project file.
-/// DEFAULT: stage 8 is new for the remake (the file has 7).
-pub const STAGES: [&[u32]; 8] = [
+/// DEFAULT: stages 8 and 9 are new for the remake (the file has 7).
+pub const STAGES: [&[u32]; 9] = [
     &[3, 5, 7],
     &[5, 7, 9, 11],
     &[7, 10, 13, 16],
@@ -266,14 +371,25 @@ pub const STAGES: [&[u32]; 8] = [
     &[15, 20, 25, 30],
     &[18, 23, 28, 33, 40],
     &[22, 28, 34, 40, 46],
+    &[24, 30, 36, 41, 48],
 ];
 
-/// Pick one random wave of each tier (tier + challenge, kept within the
-/// table) and return the spawner rows in order, each tagged with its wave.
-pub fn pick_waves(tiers: &[u32], challenge: u32, rng: &mut Rng) -> Vec<(usize, Row)> {
+/// REMAKE CHANGE 5: the boss that ends a stage (0-based), if any.
+pub fn boss_of(stage: usize) -> Option<EnemyKind> {
+    match stage {
+        2 => Some(EnemyKind::SlimeKing),
+        5 => Some(EnemyKind::SkullLord),
+        8 => Some(EnemyKind::ElderBeholder),
+        _ => None,
+    }
+}
+
+/// Pick one random wave of each tier (tier + shift, kept within the table)
+/// and return the spawner rows in order, each tagged with its wave.
+pub fn pick_waves(tiers: &[u32], shift: i32, rng: &mut Rng) -> Vec<(usize, Row)> {
     let mut rows = Vec::new();
     for (wi, &t) in tiers.iter().enumerate() {
-        let tier = (t + challenge).clamp(1, MAX_TIER) as usize;
+        let tier = (t as i32 + shift).clamp(1, MAX_TIER as i32) as usize;
         let list = TIERS[tier];
         let w = &list[rng.below(list.len())];
         for r in w.rows {

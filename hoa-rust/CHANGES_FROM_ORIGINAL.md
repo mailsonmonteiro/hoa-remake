@@ -83,21 +83,117 @@ This file only covers the remake's changes.
   release, since its real arrow flies to the target. The body animation is
   unchanged. Until those sheets arrive, the effects drawn into today's
   sheets mirror with the hero.
+- 8-direction effects (Dec 25): the sheets from hoa-art/sheets-8dir (repo
+  commit 4016b51) are in; the Cleric keeps its old sheet.
+- Placement (Dec 25, his ask: heroes landed away from the shaded spot),
+  now as in the original (read from its .c3p): a hero's position is its
+  feet. The preview is the hero itself with its feet on the pointer, tinted
+  blue-grey on a free spot and black where it can't stand, over a dark
+  25 x 18.75 px shade; the hero is created at that same point. The Cleric's
+  preview snaps to the well and the Cleric is created there. Before this the
+  hero was drawn about 10 px below the click. Health bars sit just under the
+  feet. Where a unit stands for play (range, contact, collision) is unchanged.
 - Looks only: no numbers, rules or timings changed.
 - Code: src/sprites.rs (player), src/hero_sheets.rs (written by
   tools/import_sheets.py), draw calls in src/draw.rs and src/main.rs.
   Tests: sprites::tests.
 
+### 5. Nine stages with bosses at 3, 6 and 9 (2026-12-24)
+- Original: 7 stages and no bosses.
+- Remake: 9 stages. Stages 3, 6 and 9 end with a boss, which walks in after
+  the last group of the last wave. The bosses are the original's unused
+  monsters, made bigger and stronger:
+  - Slime King (stage 3): the original Slime Boss, 650 HP. Spits out 3 Slime
+    Babies for each quarter of its health it loses.
+  - Skull Lord (stage 6): the Skull Warrior, 2200 HP. Heals itself and every
+    monster near it by 5 HP every 2 s, like the original Skull Archer.
+  - Elder Beholder (stage 9): the Beholder, 5000 HP. Hits from further away,
+    and monsters near it take 25% less damage, like the original Blue Beholder.
+- On a boss, Curse adds at most +100% damage and stuns last half as long.
+- Stage 9's wave tiers (24, 30, 36, 41, 48) are new.
+
+### 6. A prize after each stage, artifacts and boss artifacts (2026-12-24)
+- Original: only the shop.
+- Remake: after each stage, pick 1 of 3 prizes: a card, a rune or an artifact.
+  Taking nothing is allowed and pays nothing.
+- Artifacts are new. They last the whole run and change its rules (11 common
+  ones, and 3 for each of the first two bosses).
+- After a boss, also pick 1 of the 3 artifacts it leaves, or take 150
+  crystals. Those artifacts are never sold.
+
+### 7. Interest cap (2026-12-24)
+- Original: 20% interest on the crystals you hold, with no limit.
+- Remake: still 20%, at most 50 crystals per stage. The Money Pouch artifact
+  raises the limit to 75.
+
+### 8. Boxes on the map and characters replace the shop (2026-12-24)
+- Original: a shop with 5 random offers, Lock and Reroll. It's gone.
+- Remake: after a stage, 2 or 3 boxes on the map point to where the monsters
+  came from. Each shows its characters and the monsters of the next stage,
+  with 1 to 3 skulls for how heavy they are. You pick one box.
+- A box can hold more than one character (the designer's ask, 2026-12-24): 1, 2
+  or 3, never the same one twice. You visit everyone in the box you pick, in
+  any order and as often as you like, and the stage starts after that. The
+  box with more characters has the heavier monsters.
+- With more shops per stage the test bot won too often, so evolutions went
+  from 150 to 200 crystals, the Skull Lord from 1800 to 2200 HP and the
+  Elder Beholder from 4000 to 5000.
+  - Trainer: Archer, Warrior and Mage (120), Cleric (80).
+  - Chiron the centaur: evolves an Archer into a Hunter, a Warrior into a
+    Barbarian, a Mage into a Fire Mage (200). These are the original's three
+    unused heroes with their original damage, speed and range. The card
+    keeps its cost and runes. He is never missing from more than 2 stops in
+    a row.
+  - Mage: 3 of the 5 spell cards (30 to 120).
+  - Dealer (working name): 3 artifacts (80 to 150).
+  - Witch: see change 10.
+  - Old lady: removes a spell from the deck (30, and 20 more each time).
+- Runes are no longer sold. They come from prizes and from the witch.
+- Buying needs at least the price; the original wanted more than the price
+  for a card.
+
+### 9. The maiden upgrades the Summoner (2026-12-24)
+- Original: the Summoner never changes.
+- Remake: before stage 1 and after the bosses of stages 3 and 6 she offers 2
+  of 3 upgrades and you take one, free: +100 health, or +3 Arcana each draw
+  and +30 in its well, or +5 damage and +20 range. They add up.
+
+### 10. The witch's pacts replace Challenge +3 (2026-12-24)
+- Original: the button to the next stage adds 3 to every wave tier for good.
+- Remake: that button is gone. The witch offers 3 pacts. A pact makes only
+  the next stage harder and pays if you clear it: 150 crystals, 1 of 3
+  artifacts or 1 of 3 Runes II.
+
+### 11. Battle fervor (2026-12-25)
+- Original: each unspent Arcana becomes 1 crystal when the stage is cleared.
+- Remake (the designer's ask and number): each unspent Arcana becomes 1.2
+  crystals, rounded. The heat of battle makes it worth more, a reason to use
+  Clerics and take risks.
+- Arcana still in the wells pays 1 crystal, as before. Interest, its cap and
+  the witch's rewards don't change.
+
+### 12. Clerics draw 5 Arcana (2026-12-25)
+- Original: a Cleric draws 2 Arcana from its well every 5 seconds.
+- Remake (the designer's choice): 5 every 5 seconds, as much as the Summoner. At 2
+  a Cleric barely earned back its 50 Arcana in a stage, so it wasn't worth
+  playing even with battle fervor.
+- Nothing else changes the Cleric's draw: it has no evolution, and the
+  maiden's Wellspring only helps the Summoner. Deep Wells and King's Crown
+  still give it more to draw.
+
+Changes 5 to 10: the numbers the designer didn't set are starting values, marked
+START in hoa-source/hoa_balance.yaml under `progression`. Characters, bosses
+and artifacts are drawn in code, and evolved heroes borrow the base hero's
+animation with a tint and a star. Code: src/progression.rs, src/run.rs,
+src/between.rs, src/npc_art.rs, src/battle.rs. Tests: src/sim_tests.rs.
+
 ## Choices made where the original was unclear or incomplete
 
 These came before this log started and are listed so nothing is hidden.
 - Stage 8 added (tiers 22, 28, 34, 40, 46); the original has 7 stages.
+  (Change 5 later made it 9.)
 - Demon resistance: the file says 10, which would make damage negative, so
   the remake reads it as 10%.
-- Shop: two buttons after a stage, "Next stage" (challenge +0) and
-  "Challenge +3". The original shows one button that adds 3.
-- Shop: a bought offer leaves its slot empty until the next shop (the
-  original's rule on buying twice is unclear).
 - Curse: the -0.5 resistance is applied after the hit lands.
 - The in-stage upgrade button is left out (unclear whether the original
   build shows it).

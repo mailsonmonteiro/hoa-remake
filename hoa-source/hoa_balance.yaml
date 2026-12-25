@@ -36,7 +36,7 @@ meta:
     Turno: "spawner row index (\"turn\")"
   comparison_operator_codes: "C3 JSON: 0 \"=\", 1 \"!=\", 2 \"<\", 3 \"<=\", 4 \">\", 5 \">=\""
 remake_changes:
-  # Changes Mailson asked for (also in hoa-rust/CHANGES_FROM_ORIGINAL.md).
+  # Changes the designer asked for (also in hoa-rust/CHANGES_FROM_ORIGINAL.md).
   design:
     - id: 1
       date: 2026-12-15
@@ -54,16 +54,161 @@ remake_changes:
       curse_radius_px: 60
       curse_radius_y_px: 45
       code: hoa-rust src/data.rs CURSE_RADIUS, src/battle.rs curse_area
+    # 3 (painted map) and 4 (animated heroes) change looks only, no numbers.
+    - id: 5
+      date: 2026-12-24
+      name: Nine stages with bosses at 3, 6 and 9
+      where: run_structure.stages, progression.bosses
+      original: "7 stages, no bosses (Slime Boss, Skulls, Taurens and Beholders are unused)"
+      remake: "9 stages; stages 3, 6 and 9 end with a boss that walks in after the last group of the last wave. The stage is won when it and every other monster is dead."
+      code: hoa-rust src/data.rs STAGES, boss_of; src/battle.rs boss_skills
+    - id: 6
+      date: 2026-12-24
+      name: A prize after each stage, artifacts and boss artifacts
+      where: progression.prizes, progression.artifacts, progression.boss_artifacts
+      original: none
+      remake: "after each stage pick 1 of 3 prizes (card, rune or artifact); after a boss also pick 1 of its 3 artifacts, or take crystals"
+      code: hoa-rust src/progression.rs, src/run.rs
+    - id: 7
+      date: 2026-12-24
+      name: Interest cap
+      where: economy.crystals.payout_on_stage_clear.interest_cap
+      original: "20% of crystals held, no cap"
+      remake: "20%, at most 50 crystals per stage"
+      code: hoa-rust src/data.rs INTEREST_CAP
+    - id: 8
+      date: 2026-12-24
+      name: Boxes on the map and characters replace the shop
+      where: progression.stops, progression.characters, shop_and_runes.remake_status
+      original: "shop with 5 random offers, Lock and Reroll"
+      remake: "2 or 3 boxes point where monsters came from; each holds 1 to 3 characters, all of them yours to visit, and shows the monsters ahead (several characters per box: the designer, 2026-12-24). Trainer, Chiron, Mage, Dealer, Witch, Old lady."
+      code: hoa-rust src/run.rs roll_routes, src/between.rs
+    - id: 9
+      date: 2026-12-24
+      name: The maiden upgrades the Summoner
+      where: progression.maiden
+      original: none
+      remake: "before stage 1 and after the bosses of stages 3 and 6, pick 1 of 2 offered upgrades, free"
+      code: hoa-rust src/progression.rs SummonerPath
+    - id: 10
+      date: 2026-12-24
+      name: Challenge +3 button removed, the witch's pacts take its role
+      where: run_structure.challenge_level, progression.witch
+      original: "the next-stage button adds 3 to every wave tier for the rest of the run"
+      remake: "an optional pact makes the next stage only harder and pays a reward if you clear it"
+      code: hoa-rust src/progression.rs Pact
+    - id: 11
+      date: 2026-12-25
+      name: Battle fervor
+      where: economy.crystals.payout_on_stage_clear.battle_fervor
+      original: "unspent Arcana pays 1 crystal each"
+      remake: "unspent Arcana pays 1.2 crystals each when the stage is cleared (rounded). Arcana left in the wells still pays 1 each, so drawing it with Clerics is worth more."
+      battle_fervor: 1.2
+      code: hoa-rust src/data.rs BATTLE_FERVOR, src/run.rs finish_stage
+    - id: 12
+      date: 2026-12-25
+      name: Clerics draw 5 Arcana
+      where: timings.ring_draw.cleric_amount, economy.arcana.rings.cleric_draw_remake
+      original: "a Cleric draws 2 Arcana from its well every 5 s"
+      remake: "a Cleric draws 5 Arcana every 5 s, as much as the Summoner"
+      cleric_draw: 5
+      code: hoa-rust src/data.rs CLERIC_DRAW, src/battle.rs update
   choices_where_the_original_was_unclear:
     # Made by the remake before the change log started; values are what the build uses.
-    - {id: stage_8, where: run_structure.stages, value: "stage 8 added, wave_tiers [22, 28, 34, 40, 46]; run is 8 stages, scored on crystals"}
+    - {id: stage_8, where: run_structure.stages, value: "stage 8 added, wave_tiers [22, 28, 34, 40, 46]; scored on crystals (run length: see change 5)"}
     - {id: demon_res, where: objects.enemies Slime Demon RES_*, value: "file says 10 (percent-style); build uses 0.10 (10% less damage taken)"}
-    - {id: challenge_buttons, where: run_structure.challenge_level, value: "two buttons after a stage: Next stage (+0) and Challenge +3 (the original's one button adds 3)"}
-    - {id: shop_slot, where: shop_and_runes.buying.multiple_purchases_remake, value: "a bought offer leaves its slot empty until the next shop"}
+    - {id: challenge_buttons, where: run_structure.challenge_level, value: "gone since change 10"}
+    - {id: shop_slot, where: shop_and_runes.buying.multiple_purchases_remake, value: "a bought ware leaves its slot empty (now at the characters, change 8)"}
     - {id: curse_timing, where: cards_and_deck.spell_effects.Curse_remake, value: "the curse is applied after the hit's damage lands"}
     - {id: upgrade_button, where: combat.in_stage_upgrade_button, value: "not in the build"}
     - {id: slime_spacing, where: combat.monster_behaviour, value: "light separation so slimes do not stack on one spot (visual only)"}
     - {id: fast_forward, where: none, value: "1x / 20x speed toggle"}
+progression:  # REMAKE, all of it (changes 5 to 10).
+  # Numbers marked START are first guesses, to tune by playing. The others come
+  # from the designer's decisions (doc "How progression works in roguelike
+  # deckbuilders") or from the original's files.
+  # tools/check_balance.py compares this section with the code.
+  bosses:
+    # Sizes and looks are the remake's. reach_px: how close it must be to hit.
+    # All bosses: attack every 2 s like other monsters.
+    - {stage: 3, name: Slime King, code: SlimeKing, from: SlimeBoss, hp: 650, speed: 20, damage: 10, arcana: 50, resistance: 0.0, reach_px: 38}
+    # hp, speed, damage and resistance are the original's. START: arcana (original 2), reach.
+    - {stage: 6, name: Skull Lord, code: SkullLord, from: CaveiraGuerreiro, hp: 2200, speed: 50, damage: 20, arcana: 50, resistance: 0.10, reach_px: 38}
+    # speed is the original Skull Warrior's. START: hp (original 70), damage (original 10), arcana, reach.
+    - {stage: 9, name: Elder Beholder, code: ElderBeholder, from: Observador, hp: 5000, speed: 35, damage: 25, arcana: 50, resistance: 0.10, reach_px: 75}
+    # speed is the original Beholder's. START: hp (original 48), damage (original 10), arcana, resistance, reach.
+  boss_skills:
+    slime_king: {babies_per_quarter_of_health_lost: 3}  # START
+    skull_lord: {heal_hp: 5, heal_reach_px: 100, every_s: 2}  # the original Skull Archer's skill; heals itself too
+    elder_beholder: {damage_taken_less: 0.25, shield_reach_px: 100}  # the original Blue Beholder's skill (RES_BONUS 25 read as 25%); not itself
+    curse_cap_on_boss: 1.0  # START: Curse can add at most +100% damage taken on a boss
+    stun_share_on_boss: 0.5  # START: a stun lasts half as long on a boss
+  prizes:
+    pick: 1
+    of: 3
+    chance_percent: {card: 45, rune: 35, artifact: 20}  # START
+    cards: [Archer, Warrior, Mage, Cleric, Thunder, Endurance, Curse]  # the old shop's cards plus Cleric
+    great_rune_percent: {stages_1_to_4: 25, stages_5_to_8: 50, after_a_boss: 100}  # START: chance a rune is a Rune II
+    can_skip: true  # taking nothing pays nothing
+  artifacts:  # START: every effect and price. Each can be owned once and lasts the run.
+    - {name: Full Chalice, code: FullChalice, price: 120, effect: "+30 Arcana at the start of each stage"}
+    - {name: Deep Wells, code: DeepWells, price: 140, effect: "each well holds +20"}
+    - {name: War Banner, code: WarBanner, price: 150, effect: "heroes deal +2 damage"}
+    - {name: Oak Shield, code: OakShield, price: 120, effect: "heroes have +30 health"}
+    - {name: Hawk Charm, code: HawkCharm, price: 130, effect: "heroes have +20 range"}
+    - {name: Swift Deck, code: SwiftDeck, price: 110, effect: "draw every 8 s instead of 10"}
+    - {name: Thorn Crown, code: ThornCrown, price: 120, effect: "monsters that hit the Summoner take 10 damage"}
+    - {name: Storm Flask, code: StormFlask, price: 100, effect: "Thunder has +1 charge"}
+    - {name: Money Pouch, code: MoneyPouch, price: 90, effect: "interest cap +25"}
+    - {name: Warm Hearth, code: WarmHearth, price: 110, effect: "the Summoner heals 1 per second"}
+    - {name: Grave Coin, code: GraveCoin, price: 80, effect: "sacrifices pay +25 Arcana"}
+  boss_artifacts:  # START: every effect. Only from the boss, never sold.
+    slime_king:
+      - {name: Royal Jelly, code: RoyalJelly, effect: "heroes have +80 health"}
+      - {name: Split Core, code: SplitCore, effect: "the first hero of each stage is free"}
+      - {name: "King's Crown", code: KingsCrown, effect: "each well holds +40"}
+    skull_lord:
+      - {name: "Captain's Blade", code: CaptainsBlade, effect: "heroes deal +5 damage"}
+      - {name: Phylactery, code: Phylactery, effect: "once per stage the Summoner survives death with half health"}
+      - {name: War Horn, code: WarHorn, effect: "heroes wait 20% less between attacks"}
+    skip_pays_crystals: 150  # START
+  maiden:
+    when: "before stage 1 and after the bosses of stages 3 and 6"
+    offers: 2
+    takes: 1
+    upgrades:  # START. Each can be taken again and adds up.
+      Vigor: {summoner_health: 100}
+      Wellspring: {arcana_per_draw: 3, summoner_well: 30}
+      Might: {summoner_damage: 5, summoner_range: 20}
+  stops:
+    boxes: [2, 3]  # equally likely
+    points_at: "the checkpoints most monsters came from in the stage just played"
+    characters_per_box_percent: {1: 35, 2: 45, 3: 20}  # START
+    characters_rule: "nobody twice in one box; the boxes of one choice never all hold the same number; you visit everyone in the box you pick"
+    risk_rule: "the box with more characters has the heavier monsters (by total monster health)"
+    tier_shift_per_box: 2  # START: each box rolls its own waves, up to this many wave tiers lower or higher, all different
+    centaur_wait: 2  # START: after this many stops in a row without him, the centaur is in one of the boxes
+  characters:
+    trainer: {Archer: 120, Warrior: 120, Mage: 120, Cleric: 80}  # original prices; START: Cleric
+    mage: {shows: 3, Thunder: 120, Cure: 40, Endurance: 40, Curse: 40, Eagle Eyes: 30}  # original prices; START: Cure, Eagle Eyes
+    centaur:
+      price: 200  # START (150 before a box could hold several characters)
+      evolutions:  # damage, delay, range are the original's unused heroes. START: hp, Barbarian regen, splash reach. Cost and runes stay.
+        - {from: Archer, to: Hunter, code: Hunter, hp: 85, damage: 8, delay_s: 0.9, range: 225, regen: 0, arrows: 2, crit_chance: 0.4, crit_x: 1.5}
+        - {from: Warrior, to: Barbarian, code: Barbarian, hp: 140, damage: 25, delay_s: 0.7, range: 100, regen: 1, stun_chance: 0.25, stun_reach_px: 300, stun_s: 1.5}
+        - {from: Mage, to: Fire Mage, code: FireMage, hp: 70, damage: 24, delay_s: 1.6, range: 200, regen: 0, splash_share: 0.25, splash_reach_px: 60}
+    dealer: {shows: 3, sells: "artifacts not owned yet"}  # name still to pick
+    old_lady: {price: 30, rises_by: 20}  # START: per spell removed in the run
+  witch:
+    offers: 3
+    takes: 1
+    curses:  # START, next stage only
+      Swarm: {wave_tier_shift: 3}  # the original's Challenge +3
+      Frailty: {summoner_starts_at: 0.5}
+      Dry wells: {wells_hold: 0.5}
+      Quick foes: {monster_speed: 1.25}
+      Heavy hand: {draw_every_s: 15}
+    rewards: {crystals: 150, artifacts: "pick 1 of 3", great_runes: "pick 1 of 3 Runes II"}  # START. Before the last stage only crystals.
 globals:
   Mapa:
     value: 0
@@ -361,8 +506,9 @@ run_structure:
     - {stage: 6, map: Fase 1, wave_tiers: [15, 20, 25, 30]}
     - {stage: 7, map: Fase 1, wave_tiers: [18, 23, 28, 33, 40]}
     - {stage: 8, map: Fase 1, wave_tiers: [22, 28, 34, 40, 46]}  # REMAKE: not in the file
-  stage_count: 8  # REMAKE (original 7)
-  extra_stages: "REMAKE: stage 8 added (the file has 7)"
+    - {stage: 9, map: Fase 1, wave_tiers: [24, 30, 36, 41, 48]}  # REMAKE change 5: not in the file, START values
+  stage_count: 9  # REMAKE change 5 (original 7)
+  extra_stages: "REMAKE: stages 8 and 9 added (the file has 7). Stages 3, 6 and 9 end with a boss, see progression.bosses"
   run_attributes_initial: {unitBaseCost: 50, rerollCost: 10, challenge_level: 0, rewardsToShow: 5, crystals: 0}
   unitBaseCost_note: "DEAD: defined but never read."
   end_of_run: "isEndRun = currentStageNumber == stages.length-1. After clearing stage 7, pressing the continue button on the stage-clear popup calls finishRun(true) -> layout \"Run Results\"."
@@ -370,7 +516,7 @@ run_structure:
   challenge_level:
     formula: "at setupStage: stage.waves = stage.waves.map(v => v + challenge_level)"
     how_it_grows: "nextStage(challengeLevel): challenge_level += NextMap.ChallengeLevel of the clicked button (only instance has 3)"
-    remake_buttons: {next_stage: 0, challenge: 3}  # REMAKE: two buttons
+    remake_status: "REMAKE change 10: gone; see progression.witch"
     note: "unclear how many NextMap options are shown at runtime (one template instance with option=2); setupStage mutates the stored tier list, so a layout restart would add the challenge level again."
   run_stats_tracked:
     - monstersKilled
@@ -404,6 +550,7 @@ economy:
       rings_on_Fase_1: 3
       summoner_draw: "every Hero.CDMaxArcana (5 s): collected = min(arcanaPerSecond=5, ring.currentArcana); Dinheiro += collected; ring.currentArcana -= collected"
       cleric_draw: "every Cleric.CD_Max (5 s from card): collected = min(arcanaPerSecond=2, ring.currentArcana) from the ring it stands on"
+      cleric_draw_remake: "REMAKE change 12: 5 every 5 s instead of 2, so 1 Arcana/s; a full ring of 100 lasts a Cleric 100 s"
       note: "The variable is named arcanaPerSecond but it is applied once per timer tick, i.e. Summoner 1 Arcana/s, Cleric 0.4 Arcana/s. A ring empties (Summoner: 100 s, Cleric: 250 s)."
       source: "Controle das Torres [Controle dos Workers]/[Controle do Hero]; custom action Torres.collectArcana"
     sacrifice: "btn_Sacrifice: Dinheiro += Torres.ArcanaSacrifice (50 for every card), unit destroyed. Flat, not scaled by upgrades or remaining HP."
@@ -414,13 +561,18 @@ economy:
     start_of_run: 0
     payout_on_stage_clear:
       formula: "bonus = uncollected + interest + remaining"
+      formula_remake: "bonus = uncollected + interest + round(remaining * battle_fervor)"  # REMAKE change 11
       uncollected: sum of currentArcana left in all rings
       interest: "Math.round(crystals_before * 0.2)"
+      interest_cap: 50  # REMAKE change 7 (original: none)
       remaining: "Dinheiro (unspent Arcana) converted 1:1 - shown as \"Crystalized Arcana\""
+      battle_fervor: 1.2  # REMAKE change 11 (original: 1), the designer's number; only the Arcana you hold, not the wells
       victory_bonus: none
       challenge_bonus: none
+      pact_bonus: "REMAKE change 10: see progression.witch.rewards"
       source: Controle de Quests FUNCTION Victory()
     spent_on: shop rewards and rerolls only (between stages)
+    spent_on_remake: "REMAKE change 8: the characters between stages, see progression.characters"
     carry_over: "crystals persist across stages for the run; Arcana does not (reset to 100)."
 cards_and_deck:
   source: "scripts/cards.js (baseCards, getInitialSet), Controle de Deck, Controle de Criação"
@@ -542,7 +694,7 @@ cards_and_deck:
       attributes:
         cd_max: 5
         range: 0
-        damage: 2
+        damage: 2  # the Arcana per draw; REMAKE change 12: 5, see timings.ring_draw
         crit_chance: 0
         crit_x: 1
         level: 0
@@ -694,6 +846,7 @@ cards_and_deck:
     Swiftness: "Bonus_CD += bonus_speed; Bonus_Damage += bonus_damage"
     Jump: moves the nearest unit to the mouse position and resets monster paths
 shop_and_runes:
+  remake_status: "REMAKE change 8: the shop, Lock and Reroll are gone; prices moved to progression.characters. Runes (upgrades_applied) are unchanged and now come as prizes."
   source: "scripts/rewards.js, scripts/upgrades.js, Controle de Rewards, Menus/Selecao de Cartas"
   when: after each stage-clear popup (not after the last stage)
   offers_shown: 5
@@ -810,7 +963,7 @@ timings:
     gap_values_in_csv_s: [6, 7.5, 10, 15, 30]
   speed_button: "btn_1x / key S toggles time scale 1 <-> 20 (the UI highlight checks for 3, a leftover)"
   pause: "btn_pause / Esc; popups set time scale 0"
-  ring_draw: {summoner_every_s: 5, summoner_amount: 5, cleric_every_s: 5, cleric_amount: 2}
+  ring_draw: {summoner_every_s: 5, summoner_amount: 5, cleric_every_s: 5, cleric_amount: 5}  # REMAKE change 12 (original cleric_amount: 2)
   monster_attack_cooldown_s: 2
   regen_tick_s: 1
   attack_animation_fps: 60

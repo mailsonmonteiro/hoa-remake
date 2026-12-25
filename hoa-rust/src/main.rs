@@ -2,13 +2,18 @@
 
 mod ambient;
 mod battle;
+mod between;
 mod data;
 mod draw;
 mod map;
+mod npc_art;
+mod progression;
 mod rng;
 mod run;
 mod scenery;
 mod sprites;
+#[cfg(all(feature = "shots", not(target_arch = "wasm32")))]
+mod shots;
 mod hero_sheets;
 mod waves_table;
 #[cfg(test)]
@@ -19,7 +24,7 @@ use data::*;
 use draw::*;
 use macroquad::prelude::*;
 use map::*;
-use run::{Offer, Run};
+use run::{Phase, Run};
 
 fn window_conf() -> Conf {
     Conf {
@@ -43,12 +48,13 @@ struct App {
     run: Option<Run>,
     selected_card: Option<usize>,
     selected_hero: Option<u32>,
-    rune_slot: Option<usize>,
     paused: bool,
     fast: bool,
     toast: Option<(String, f32)>,
     end_timer: f32,
     time: f32,
+    /// The screen between stages showing now, and since when.
+    phase_seen: Option<((Phase, usize), f32)>,
 }
 
 impl App {
@@ -58,12 +64,12 @@ impl App {
             run: None,
             selected_card: None,
             selected_hero: None,
-            rune_slot: None,
             paused: false,
             fast: false,
             toast: None,
             end_timer: 0.0,
             time: 0.0,
+            phase_seen: None,
         }
     }
 
@@ -73,7 +79,6 @@ impl App {
         self.screen = Screen::Play;
         self.selected_card = None;
         self.selected_hero = None;
-        self.rune_slot = None;
         self.paused = false;
         self.end_timer = 0.0;
     }
@@ -131,8 +136,25 @@ async fn main() {
 
     let mut app = App::new();
     let obstacles = obstacles();
+    #[cfg(all(feature = "shots", not(target_arch = "wasm32")))]
+    let mut shot = (0usize, 0u32);
 
     loop {
+        #[cfg(all(feature = "shots", not(target_arch = "wasm32")))]
+        {
+            if shot.1 == 12 {
+                let dir = std::env::var("HOA_SHOTS").unwrap_or("/tmp".into());
+                target.texture.get_texture_data().export_png(&format!("{dir}/{}.png", shots::NAMES[shot.0]));
+                shot = (shot.0 + 1, 0);
+                if shot.0 == shots::NAMES.len() {
+                    return;
+                }
+            }
+            if shot.1 == 0 {
+                shots::setup(&mut app, shots::NAMES[shot.0]);
+            }
+            shot.1 += 1;
+        }
         let scale = f32::min(screen_width() / VIEW_W, screen_height() / VIEW_H);
         let ox = (screen_width() - VIEW_W * scale) * 0.5;
         let oy = (screen_height() - VIEW_H * scale) * 0.5;
@@ -202,8 +224,8 @@ fn title_screen(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: bool)
         "Clerics must stand on an empty Arcana well (the glowing circles).",
         "Monsters come from 6 spots around the map and go for the nearest unit.",
         "Click a hero to sacrifice it for +50 Arcana (or right-click it).",
-        "Unspent Arcana turns into crystals. Crystals buy runes and cards.",
-        "Clear 8 stages. Your score is every crystal you collected.",
+        "Unspent Arcana turns into crystals, with 20% more for battle fervor. Wells pay no extra.",
+        "Clear 9 stages, with a boss at 3, 6 and 9. Score: every crystal you collect.",
         "Keys: 1-7 cards, Esc cancel, Space pause, F/S speed 20x, N start, M map motion.",
     ];
     for (i, l) in lines.iter().enumerate() {
@@ -238,7 +260,7 @@ fn results_screen(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: boo
     let rows = [
         ("Score (crystals collected)", run.collected.to_string()),
         ("Stages cleared", format!("{cleared} / {}", run.stages())),
-        ("Challenge level", run.challenge.to_string()),
+        ("Artifacts found", run.artifacts.len().to_string()),
         ("Crystals left unspent", run.crystals.to_string()),
         ("Cards in deck", run.deck.len().to_string()),
     ];
@@ -259,11 +281,18 @@ fn results_screen(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: boo
 // ------------------------------------------------------------------- play
 
 fn play_screen(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: bool, rclick: bool, dt: f32) {
-    let in_battle = app.run.as_ref().map(|r| r.battle.is_some()).unwrap_or(false);
-    if in_battle {
+    let Some(run) = app.run.as_mut() else { return };
+    // A new screen ignores clicks for a moment, so a double click on a prize
+    // doesn't also pick a box on the map.
+    if app.phase_seen.map(|(p, _)| p) != Some((run.phase, run.at)) {
+        app.phase_seen = Some(((run.phase, run.at), app.time));
+    }
+    let fresh = app.phase_seen.map(|(_, t)| app.time - t < 0.35).unwrap_or(false);
+    let click = click && !fresh;
+    if run.phase == Phase::Battle {
         battle_frame(app, mouse, click, rclick, dt);
-    } else {
-        shop_frame(app, obstacles, mouse, click);
+    } else if let Some(say) = between::frame(run, obstacles, mouse, click, app.time) {
+        app.toast = Some((say, 2.0));
     }
 }
 
@@ -285,7 +314,8 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
     let stage = run.stage;
     let stages = run.stages();
     let crystals = run.crystals;
-    let challenge = run.challenge;
+    let artifacts = run.artifacts.clone();
+    let pact = run.pact;
     let b = run.battle.as_mut().unwrap();
 
     for (i, k) in keys.iter().enumerate() {
@@ -315,7 +345,8 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
     let mut drawables: Vec<(f32, u8, usize)> = Vec::new();
     for (i, u) in b.units.iter().enumerate() {
         actors.push((u.pos, u.radius(), false));
-        drawables.push((u.pos.y + u.radius() * 0.8, 0, i));
+        // A hero's position is its feet (as in the original).
+        drawables.push((u.pos.y, 0, i));
     }
     for (i, e) in b.enemies.iter().enumerate() {
         actors.push((e.pos, e.radius(), true));
@@ -350,8 +381,18 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
     ambient::draw_sky();
 
     // ---- top bar
-    draw_rectangle(0.0, 0.0, 330.0, 26.0, Color::new(0.1, 0.07, 0.05, 0.6));
-    text(&format!("Stage {}/{}   Crystals {}   Challenge {}", stage + 1, stages, crystals, challenge), 8.0, 18.0, 18.0, PARCHMENT);
+    let mut line = format!("Stage {}/{}   Crystals {}", stage + 1, stages, crystals);
+    if let Some(p) = pact {
+        line += &format!("   Pact: {}", p.curse.name());
+    }
+    draw_rectangle(0.0, 0.0, measure_text(&line, None, 18, 1.0).width + 18.0, 26.0, Color::new(0.1, 0.07, 0.05, 0.6));
+    text(&line, 8.0, 18.0, 18.0, PARCHMENT);
+    between::artifact_strip(&artifacts, vec2(17.0, 41.0), 9.5);
+    if let Some(boss) = b.enemies.iter().find(|e| e.kind.is_boss()) {
+        text_outline(boss.kind.name(), 400.0, 18.0, 20.0, PARCHMENT);
+        draw_rectangle(278.0, 24.0, 244.0, 12.0, INK);
+        draw_rectangle(280.0, 26.0, 240.0 * (boss.hp / boss.max_hp).clamp(0.0, 1.0), 8.0, Color::new(0.85, 0.2, 0.2, 1.0));
+    }
     let pause_r = Rect::new(VIEW_W - 50.0, 6.0, 42.0, 28.0);
     let fast_r = Rect::new(VIEW_W - 100.0, 6.0, 44.0, 28.0);
     if button(pause_r, if app.paused { ">" } else { "II" }, mouse, click, true) {
@@ -409,7 +450,9 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
         if r.contains(mouse) {
             hovered_card = Some(i);
         }
-        draw_card(&b.hand[i], r, b.can_afford(&b.hand[i]), sel);
+        let mut shown = b.hand[i].clone();
+        shown.cost_delta += b.cost_of(&b.hand[i]) - b.hand[i].cost();
+        draw_card(&shown, r, b.can_afford(&b.hand[i]), sel);
         text(&format!("{}", i + 1), r.x + r.w - 12.0, r.y + r.h - 4.0, 13.0, WOOD);
     }
 
@@ -418,16 +461,25 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
     if let (Some(i), true) = (app.selected_card, in_field) {
         let card = &b.hand[i];
         if card.kind.is_hero() {
+            // The preview is the hero itself, drawn by the same code and at
+            // the same point (the spot play_card will use), so the hero lands
+            // exactly where the preview shows it.
+            let kind = UnitKind::Hero(card.kind);
+            const HERO_RADIUS: f32 = 12.0; // Unit::radius() for heroes
             match b.hero_spot(card, mouse) {
                 Ok(p) => {
                     let st = card.hero_stats();
                     if st.range > 0.0 {
                         draw_range(p, st.range, 0.08, 0.6);
                     }
-                    draw_circle(p.x, p.y, 13.0, Color::new(0.4, 1.0, 0.4, 0.5));
+                    if !sprites::draw_ghost(kind, p, HERO_RADIUS, true) {
+                        draw_circle(p.x, p.y, 13.0, Color::new(0.4, 1.0, 0.4, 0.5));
+                    }
                 }
                 Err(_) => {
-                    draw_circle(mouse.x, mouse.y, 13.0, Color::new(1.0, 0.3, 0.3, 0.5));
+                    if !sprites::draw_ghost(kind, mouse, HERO_RADIUS, false) {
+                        draw_circle(mouse.x, mouse.y, 13.0, Color::new(1.0, 0.3, 0.3, 0.5));
+                    }
                 }
             }
         } else if card.kind == CardKind::Thunder {
@@ -454,7 +506,7 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
     if let Some(id) = app.selected_hero {
         if let Some(idx) = b.units.iter().position(|u| u.id == id) {
             let r = sacrifice_rect(b.units[idx].pos);
-            if button(r, &format!("Sacrifice +{SACRIFICE_ARCANA}"), mouse, click, b.outcome.is_none()) {
+            if button(r, &format!("Sacrifice +{}", b.mods.sacrifice), mouse, click, b.outcome.is_none()) {
                 b.sacrifice(idx);
                 app.selected_hero = None;
                 sac_clicked = true;
@@ -520,6 +572,8 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
         text_c("Play cards now if you like, then press Start (or N) for the first wave", 400.0, 272.0, 18.0, PARCHMENT);
     }
 
+    between::artifact_tips(&artifacts, vec2(17.0, 41.0), 9.5, mouse);
+
     // ---- stage end banner
     if let Some(outcome) = b.outcome {
         app.end_timer += dt;
@@ -527,7 +581,7 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
         app.selected_hero = None;
         draw_rectangle(0.0, 200.0, FIELD_W, 100.0, Color::new(0.05, 0.04, 0.03, 0.7));
         let (title, sub) = match outcome {
-            Outcome::Won => ("Stage cleared!", format!("{} Arcana left · {} in the rings", b.arcana, b.ring_arcana_left())),
+            Outcome::Won => ("Stage cleared!", format!("{} Arcana left · {} in the wells", b.arcana, b.ring_arcana_left())),
             Outcome::Lost => ("The Summoner fell", "The run is over".to_string()),
         };
         text_outline(title, 400.0, 250.0, 44.0, if outcome == Outcome::Won { GILT } else { Color::new(1.0, 0.5, 0.45, 1.0) });
@@ -539,175 +593,5 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
                 app.screen = Screen::Results;
             }
         }
-    }
-}
-
-// ------------------------------------------------------------------- shop
-
-fn shop_frame(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: bool) {
-    let run = app.run.as_mut().unwrap();
-    draw_map(obstacles, app.time);
-    draw_rectangle(0.0, 0.0, VIEW_W, VIEW_H, Color::new(0.05, 0.04, 0.03, 0.55));
-    draw_rectangle(0.0, FIELD_H, VIEW_W, VIEW_H - FIELD_H, WOOD_DARK);
-
-    text_outline(&format!("Stage {} cleared", run.summary.stage), 400.0, 40.0, 34.0, GILT);
-
-    // Summary.
-    panel(Rect::new(14.0, 60.0, 216.0, 196.0));
-    let s = &run.summary;
-    let mut rows = vec![
-        ("Interest (20%)", s.interest),
-        ("Crystallized Arcana", s.crystallized),
-        ("Uncollected (rings)", s.uncollected),
-    ];
-    if s.challenge_bonus > 0 {
-        rows.push(("Challenge bonus", s.challenge_bonus));
-    }
-    for (i, (k, v)) in rows.iter().enumerate() {
-        let y = 86.0 + i as f32 * 24.0;
-        text(k, 24.0, y, 17.0, INK);
-        let vs = format!("+{v}");
-        let m = measure_text(&vs, None, 17, 1.0);
-        text(&vs, 220.0 - m.width, y, 17.0, INK);
-    }
-    draw_line(24.0, 186.0, 220.0, 186.0, 2.0, WOOD);
-    text("Crystals gained", 24.0, 206.0, 18.0, INK);
-    let vs = format!("+{}", s.total);
-    let m = measure_text(&vs, None, 20, 1.0);
-    text(&vs, 220.0 - m.width, 206.0, 20.0, INK);
-    text(&format!("{} kills · {} Arcana spent", s.kills, s.spent), 24.0, 232.0, 15.0, WOOD);
-    text(&format!("Score so far: {}", run.collected), 24.0, 250.0, 15.0, WOOD);
-
-    // Offers.
-    let mut buy_slot = None;
-    for i in 0..run.shop.len() {
-        let r = Rect::new(244.0 + i as f32 * 109.0, 60.0, 101.0, 150.0);
-        let slot = run.shop[i];
-        let picking = app.rune_slot == Some(i);
-        match slot.offer {
-            None => {
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, Color::new(0.8, 0.7, 0.5, 0.5));
-                text_c("Sold", r.x + r.w / 2.0, r.y + r.h / 2.0, 20.0, Color::new(0.9, 0.8, 0.6, 0.7));
-            }
-            Some(offer) => {
-                // A new card needs more crystals than its price; a rune needs at least the price.
-                let afford = match offer {
-                    Offer::NewCard(_) => run.crystals > offer.price(),
-                    Offer::Rune { .. } => run.crystals >= offer.price(),
-                };
-                match offer {
-                    Offer::NewCard(k) => draw_card(&Card::new(k), Rect::new(r.x, r.y, r.w, r.h - 18.0), afford, picking),
-                    Offer::Rune { tier, stat } => draw_rune(tier, stat, Rect::new(r.x, r.y, r.w, r.h - 18.0), afford, picking),
-                }
-                // Price tag.
-                draw_rectangle(r.x, r.y + r.h - 18.0, r.w, 18.0, WOOD_DARK);
-                draw_circle(r.x + 12.0, r.y + r.h - 9.0, 6.0, Color::new(0.6, 0.9, 1.0, 1.0));
-                text(&format!("{}", offer.price()), r.x + 24.0, r.y + r.h - 4.0, 17.0, if afford { PARCHMENT } else { Color::new(0.9, 0.5, 0.4, 1.0) });
-                if slot.locked {
-                    text("locked", r.x + r.w - 46.0, r.y + r.h - 5.0, 14.0, GILT);
-                }
-                if click && r.contains(mouse) && app.rune_slot.is_none() {
-                    buy_slot = Some(i);
-                }
-                let lr = Rect::new(r.x + 8.0, r.y + r.h + 6.0, r.w - 16.0, 22.0);
-                if button(lr, if slot.locked { "Unlock" } else { "Lock" }, mouse, click, app.rune_slot.is_none()) {
-                    run.toggle_lock(i);
-                }
-            }
-        }
-    }
-    if let Some(i) = buy_slot {
-        match run.shop[i].offer {
-            Some(o @ Offer::NewCard(_)) => {
-                if run.buy_card(i) {
-                    app.toast = Some((format!("{} added to your deck", o.title()), 2.0));
-                } else {
-                    app.toast = Some(("Not enough crystals".into(), 2.0));
-                }
-            }
-            Some(o @ Offer::Rune { .. }) => {
-                if run.crystals < o.price() {
-                    app.toast = Some(("Not enough crystals".into(), 2.0));
-                } else if run.rune_targets(i).is_empty() {
-                    app.toast = Some(("No card in your deck can take this rune".into(), 2.0));
-                } else {
-                    app.rune_slot = Some(i);
-                }
-            }
-            None => {}
-        }
-    }
-
-    // Crystals and reroll.
-    draw_circle(262.0, 268.0, 10.0, Color::new(0.6, 0.9, 1.0, 1.0));
-    text(&format!("{} crystals", run.crystals), 280.0, 276.0, 24.0, PARCHMENT);
-    if button(Rect::new(640.0, 252.0, 140.0, 30.0), &format!("Reroll ({REROLL_COST})"), mouse, click, run.crystals >= REROLL_COST && app.rune_slot.is_none()) {
-        run.reroll();
-    }
-
-    // Deck.
-    let picking = app.rune_slot;
-    let targets = picking.map(|s| run.rune_targets(s)).unwrap_or_default();
-    let header = match picking {
-        Some(s) => format!("Pick a card for the {}", run.shop[s].offer.map(|o| o.title()).unwrap_or_default()),
-        None => format!("Your deck ({} cards)", run.deck.len()),
-    };
-    text(&header, 16.0, 312.0, 20.0, if picking.is_some() { GILT } else { PARCHMENT });
-    let mut apply = None;
-    for (d, card) in run.deck.iter().enumerate() {
-        let col = d % 8;
-        let row = d / 8;
-        let r = Rect::new(16.0 + col as f32 * 97.0, 324.0 + row as f32 * 64.0, 90.0, 58.0);
-        let eligible = picking.is_none() || targets.contains(&d);
-        draw_card(card, r, eligible, picking.is_some() && eligible && r.contains(mouse));
-        if picking.is_some() && eligible && click && r.contains(mouse) {
-            apply = Some(d);
-        }
-    }
-    if let (Some(slot), Some(d)) = (picking, apply) {
-        let name = run.deck[d].kind.name();
-        if run.apply_rune_from_shop(slot, d) {
-            app.toast = Some((format!("Rune set on {name}"), 2.0));
-        }
-        app.rune_slot = None;
-    }
-
-    // Bottom buttons.
-    if picking.is_some() {
-        if button(Rect::new(320.0, 562.0, 160.0, 40.0), "Cancel", mouse, click, true) {
-            app.rune_slot = None;
-        }
-        return;
-    }
-    let next = run.stage + 1;
-    text(&format!("Next: stage {next} of {}", run.stages()), 16.0, 560.0, 20.0, PARCHMENT);
-    text(&format!("Challenge {} · each level adds 1 to every wave tier (the original's button adds 3)", run.challenge), 16.0, 584.0, 15.0, Color::new(0.9, 0.85, 0.75, 1.0));
-    if button(Rect::new(420.0, 596.0, 170.0, 36.0), "Next stage", mouse, click, true) {
-        run.next_stage(false);
-        app.selected_card = None;
-    } else if button(Rect::new(600.0, 596.0, 186.0, 36.0), &format!("Challenge +{CHALLENGE_STEP}"), mouse, click, true) {
-        run.next_stage(true);
-        app.selected_card = None;
-    }
-}
-
-fn draw_rune(tier: u8, stat: RuneStat, r: Rect, affordable: bool, selected: bool) {
-    draw_rectangle(r.x, r.y, r.w, r.h, WOOD);
-    draw_rectangle(r.x + 3.0, r.y + 3.0, r.w - 6.0, r.h - 6.0, PARCHMENT);
-    draw_rectangle_lines(r.x, r.y, r.w, r.h, if selected { 4.0 } else { 2.0 }, if selected { GILT } else { INK });
-    let c = vec2(r.x + r.w / 2.0, r.y + 52.0);
-    let s = if tier == 2 { 24.0 } else { 19.0 };
-    let glow = if tier == 2 { Color::new(0.7, 0.4, 1.0, 0.35) } else { Color::new(0.4, 0.8, 1.0, 0.35) };
-    draw_circle(c.x, c.y, s + 8.0, glow);
-    let top = if tier == 2 { Color::new(0.8, 0.6, 1.0, 1.0) } else { Color::new(0.55, 0.9, 1.0, 1.0) };
-    let bot = if tier == 2 { Color::new(0.5, 0.3, 0.85, 1.0) } else { Color::new(0.25, 0.6, 0.9, 1.0) };
-    draw_triangle(vec2(c.x, c.y - s), vec2(c.x - s * 0.7, c.y), vec2(c.x + s * 0.7, c.y), top);
-    draw_triangle(vec2(c.x, c.y + s), vec2(c.x - s * 0.7, c.y), vec2(c.x + s * 0.7, c.y), bot);
-    text_c(&format!("Rune {}", if tier == 1 { "I" } else { "II" }), c.x, r.y + 18.0, 15.0, INK);
-    let (gain, cost) = rune_text(tier, stat);
-    text_c(&gain, c.x, r.y + r.h - 24.0, 13.0, INK);
-    text_c(&cost, c.x, r.y + r.h - 9.0, 11.0, WOOD);
-    if !affordable {
-        draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.1, 0.1, 0.1, 0.45));
     }
 }

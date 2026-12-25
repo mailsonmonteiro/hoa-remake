@@ -5,6 +5,7 @@
 
 use crate::data::*;
 use crate::map::*;
+use crate::progression::{Mods, StagePlan};
 use crate::rng::Rng;
 use macroquad::prelude::{Vec2, vec2};
 
@@ -78,9 +79,37 @@ pub struct Enemy {
     pub flash: f32,
     pub phase: f32,
     pub attacking: bool,
+    /// Seconds left of a Barbarian's stun.
+    pub stun: f32,
+    /// Share of damage an Elder Beholder nearby takes off.
+    pub shield: f32,
+    /// Boss skills: quarters of health lost (Slime King), heal timer (Skull Lord).
+    quarters: u8,
+    skill_cd: f32,
 }
 
 impl Enemy {
+    pub fn new(id: u32, kind: EnemyKind, pos: Vec2, phase: f32) -> Self {
+        let hp = kind.stats().hp;
+        Enemy {
+            id,
+            kind,
+            pos,
+            hp,
+            max_hp: hp,
+            cooldown: 0.0,
+            res_bonus: 0.0,
+            travelled: 0.0,
+            target: None,
+            flash: 0.0,
+            phase,
+            attacking: false,
+            stun: 0.0,
+            shield: 0.0,
+            quarters: 0,
+            skill_cd: SKULL_HEAL.2,
+        }
+    }
     pub fn radius(&self) -> f32 {
         self.kind.stats().radius
     }
@@ -92,6 +121,7 @@ impl Enemy {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum ProjKind {
     Arrow,
+    Fire,
 }
 
 #[derive(Clone, Debug)]
@@ -118,6 +148,14 @@ pub enum EffectKind {
     Text(String),
     Sacrifice,
     Summon,
+    /// Fire Mage splash.
+    Burst,
+    /// Barbarian stun.
+    Stomp,
+    /// Elder Beholder's gaze, from `pos` to here.
+    Gaze(Vec2),
+    /// Skull Lord's heal.
+    Mend,
 }
 
 #[derive(Clone, Debug)]
@@ -171,6 +209,15 @@ pub struct Battle {
     pub started: bool,
     pub total_enemies: usize,
     pub spawned: usize,
+    /// How many monsters came from each checkpoint (the boxes on the map
+    /// after the stage point at the busiest ones).
+    pub spawned_at: [usize; 6],
+    /// The boss of this stage, until it walks in.
+    pub boss_waiting: Option<EnemyKind>,
+    pub mods: Mods,
+    /// Split Core: the next hero costs nothing.
+    pub hero_free: bool,
+    second_life: bool,
     pub kills: usize,
     pub arcana_spent: i32,
     pub grid: Grid,
@@ -184,19 +231,30 @@ pub struct Battle {
 }
 
 impl Battle {
-    pub fn new(deck: &[Card], tiers: &[u32], challenge: u32, seed: u64) -> Self {
+    pub fn new(deck: &[Card], plan: &StagePlan, mods: &Mods, seed: u64) -> Self {
         let mut rng = Rng::new(seed);
         let mut deck: Vec<Card> = deck.to_vec();
         for c in deck.iter_mut() {
             if c.kind == CardKind::Thunder {
-                c.charges = 3;
+                c.charges = mods.thunder_charges;
+            }
+            // Artifacts work on the cards of this stage only, so the hand
+            // shows the numbers a hero will really have.
+            if c.kind.is_hero() {
+                c.dmg_bonus += mods.hero_dmg;
+                c.hp_bonus += mods.hero_hp;
+                c.range_bonus += mods.hero_range;
+                if c.kind.is_fighter() && mods.hero_delay != 1.0 {
+                    c.speed_bonus += c.hero_stats().delay * (1.0 - mods.hero_delay);
+                }
             }
         }
         rng.shuffle(&mut deck[..]);
         let hand = opening_hand(&mut deck);
-        let rings: Vec<Ring> = rings().iter().map(|&pos| Ring { pos, arcana: RING_ARCANA }).collect();
-        let rows = pick_waves(tiers, challenge, &mut rng);
-        let total_enemies = rows.iter().map(|(_, r)| r.count as usize).sum();
+        let mut rings: Vec<Ring> = rings().iter().map(|&pos| Ring { pos, arcana: mods.ring_arcana }).collect();
+        rings[0].arcana += mods.summoner_ring_bonus;
+        let rows = plan.rows.clone();
+        let total_enemies = rows.iter().map(|(_, r)| r.count as usize).sum::<usize>() + plan.boss.is_some() as usize;
         let obstacles = obstacles();
         let grid = Grid::new(&obstacles);
         let mut b = Battle {
@@ -205,11 +263,11 @@ impl Battle {
             projectiles: Vec::new(),
             effects: Vec::new(),
             rings,
-            arcana: STARTING_ARCANA,
+            arcana: mods.start_arcana,
             hand,
             deck,
-            draw_timer: DRAW_EVERY,
-            wave_count: tiers.len(),
+            draw_timer: mods.draw_every,
+            wave_count: plan.wave_count,
             rows,
             next_row: 0,
             call_next: 0.0,
@@ -217,6 +275,11 @@ impl Battle {
             started: false,
             total_enemies,
             spawned: 0,
+            spawned_at: [0; 6],
+            boss_waiting: plan.boss,
+            hero_free: mods.first_hero_free,
+            second_life: mods.second_life,
+            mods: mods.clone(),
             kills: 0,
             arcana_spent: 0,
             grid,
@@ -228,9 +291,10 @@ impl Battle {
             time: 0.0,
         };
         let pos = b.rings[0].pos;
-        b.add_unit(UnitKind::Summoner, pos, SUMMONER, Some(0));
+        b.add_unit(UnitKind::Summoner, pos, mods.summoner, Some(0));
         // The Summoner starts with a full cooldown; summoned heroes start at 0.
-        b.units[0].cooldown = SUMMONER.delay;
+        b.units[0].cooldown = mods.summoner.delay;
+        b.units[0].hp *= mods.summoner_start;
         b
     }
 
@@ -319,12 +383,12 @@ impl Battle {
                 let d = pos - r.pos;
                 if d.x.abs() <= RING_HALF.x && d.y.abs() <= RING_HALF.y {
                     if self.ring_occupied(i) {
-                        return Err("That ring is taken");
+                        return Err("That well is taken");
                     }
                     return Ok(r.pos);
                 }
             }
-            return Err("A Cleric must stand on an empty golden ring");
+            return Err("A Cleric must stand on an empty Arcana well");
         }
         if pos.y >= FIELD_H || pos.y < 0.0 || pos.x < 0.0 || pos.x >= FIELD_W {
             return Err("Place heroes on the field");
@@ -369,9 +433,14 @@ impl Battle {
         best
     }
 
+    /// What a card costs right now (Split Core makes the first hero free).
+    pub fn cost_of(&self, card: &Card) -> i32 {
+        if self.hero_free && card.kind.is_hero() { 0 } else { card.cost() }
+    }
+
     pub fn can_afford(&self, card: &Card) -> bool {
         // Thunder is free but still needs at least 1 Arcana to pick.
-        self.arcana >= card.cost().max(1)
+        self.arcana >= self.cost_of(card).max(if card.kind.is_hero() { 0 } else { 1 })
     }
 
     pub fn play_card(&mut self, idx: usize, pos: Vec2) -> Result<(), String> {
@@ -379,7 +448,7 @@ impl Battle {
             return Err("No card".into());
         }
         let card = self.hand[idx].clone();
-        let cost = card.cost();
+        let cost = self.cost_of(&card);
         if !self.can_afford(&card) {
             return Err("Not enough Arcana".into());
         }
@@ -392,6 +461,7 @@ impl Battle {
                     None
                 };
                 self.add_unit(UnitKind::Hero(k), spot, card.hero_stats(), ring);
+                self.hero_free = false;
                 self.fx(EffectKind::Summon, spot, 0.5);
                 self.hand.remove(idx);
             }
@@ -472,9 +542,10 @@ impl Battle {
         }
         let u = self.units.remove(unit_idx);
         self.flows.retain(|(id, _)| *id != u.id);
-        self.arcana += SACRIFICE_ARCANA;
+        let pay = self.mods.sacrifice;
+        self.arcana += pay;
         self.fx(EffectKind::Sacrifice, u.pos, 0.7);
-        self.fx(EffectKind::Text(format!("+{SACRIFICE_ARCANA}")), u.pos, 1.0);
+        self.fx(EffectKind::Text(format!("+{pay}")), u.pos, 1.0);
     }
 
     // --------------------------------------------------------------- update
@@ -494,12 +565,13 @@ impl Battle {
             if let Some(c) = self.deck.pop() {
                 self.hand.push(c);
             }
-            self.draw_timer = DRAW_EVERY;
+            self.draw_timer = self.mods.draw_every;
         }
 
         self.update_spawners(dt);
         self.update_units(dt);
         self.update_enemies(dt);
+        self.boss_skills(dt);
         self.update_projectiles(dt);
         self.cleanup();
         self.tick_effects(dt);
@@ -507,6 +579,7 @@ impl Battle {
         if self.outcome.is_none()
             && self.next_row >= self.rows.len()
             && self.active.is_empty()
+            && self.boss_waiting.is_none()
             && self.enemies.is_empty()
         {
             self.outcome = Some(Outcome::Won);
@@ -535,26 +608,72 @@ impl Battle {
         }
         self.active.retain(|a| a.left > 0);
         for kind in spawns {
-            let points = spawn_points();
-            let pos = points[self.rng.below(points.len())];
-            let s = kind.stats();
+            self.spawn(kind);
+        }
+        // The boss walks in once the last group of the last wave is out.
+        if self.next_row >= self.rows.len() && self.active.is_empty() {
+            if let Some(boss) = self.boss_waiting.take() {
+                let pos = self.spawn(boss);
+                let at = vec2(pos.x.clamp(120.0, FIELD_W - 120.0), pos.y.clamp(70.0, FIELD_H - 60.0));
+                self.fx(EffectKind::Text(format!("The {} is here", boss.name())), at, 3.0);
+            }
+        }
+    }
+
+    /// Brings in one monster at a random checkpoint.
+    fn spawn(&mut self, kind: EnemyKind) -> Vec2 {
+        let points = spawn_points();
+        let at = self.rng.below(points.len());
+        let id = self.new_id();
+        let phase = self.rng.range(0.0, 6.28);
+        self.enemies.push(Enemy::new(id, kind, points[at], phase));
+        self.spawned += 1;
+        self.spawned_at[at] += 1;
+        points[at]
+    }
+
+    fn boss_skills(&mut self, dt: f32) {
+        // Slime King: 4 Babies for every quarter of its health lost.
+        let mut babies: Vec<Vec2> = Vec::new();
+        for e in self.enemies.iter_mut().filter(|e| e.kind == EnemyKind::SlimeKing && e.hp > 0.0) {
+            let lost = ((1.0 - e.hp / e.max_hp) * 4.0).floor() as u8;
+            while e.quarters < lost.min(3) {
+                e.quarters += 1;
+                for i in 0..SLIME_KING_BABIES {
+                    let a = i as f32 / SLIME_KING_BABIES as f32 * std::f32::consts::TAU + 0.6;
+                    let p = e.pos + vec2(a.cos() * 30.0, a.sin() * 22.0);
+                    babies.push(if self.grid.blocked_at(p) { e.pos } else { p });
+                }
+            }
+        }
+        for p in babies {
             let id = self.new_id();
             let phase = self.rng.range(0.0, 6.28);
-            self.enemies.push(Enemy {
-                id,
-                kind,
-                pos,
-                hp: s.hp,
-                max_hp: s.hp,
-                cooldown: 0.0,
-                res_bonus: 0.0,
-                travelled: 0.0,
-                target: None,
-                flash: 0.0,
-                phase,
-                attacking: false,
-            });
-            self.spawned += 1;
+            self.enemies.push(Enemy::new(id, EnemyKind::Baby, p, phase));
+        }
+        // Skull Lord: heals every monster near it, itself too.
+        let mut mends = Vec::new();
+        for e in self.enemies.iter_mut().filter(|e| e.kind == EnemyKind::SkullLord && e.hp > 0.0) {
+            e.skill_cd -= dt;
+            if e.skill_cd <= 0.0 {
+                e.skill_cd += SKULL_HEAL.2;
+                mends.push(e.pos);
+            }
+        }
+        for c in mends {
+            for e in self.enemies.iter_mut() {
+                if e.hp > 0.0 && in_range(c, e.pos, SKULL_HEAL.1) {
+                    e.hp = (e.hp + SKULL_HEAL.0).min(e.max_hp);
+                }
+            }
+            self.fx(EffectKind::Mend, c, 0.6);
+        }
+        // Elder Beholder: monsters near it take less damage (not itself).
+        let eyes: Vec<Vec2> =
+            self.enemies.iter().filter(|e| e.kind == EnemyKind::ElderBeholder && e.hp > 0.0).map(|e| e.pos).collect();
+        for e in self.enemies.iter_mut() {
+            let near = e.kind != EnemyKind::ElderBeholder && eyes.iter().any(|c| in_range(*c, e.pos, BEHOLDER_SHIELD.1));
+            e.shield = if near { BEHOLDER_SHIELD.0 } else { 0.0 };
         }
     }
 
@@ -566,7 +685,7 @@ impl Battle {
     }
 
     fn update_units(&mut self, dt: f32) {
-        let Battle { units, enemies, projectiles, effects, rings, arcana, .. } = self;
+        let Battle { units, enemies, projectiles, effects, rings, arcana, rng, mods, .. } = self;
         for u in units.iter_mut() {
             u.flash = (u.flash - dt).max(0.0);
 
@@ -579,10 +698,10 @@ impl Battle {
                 }
             }
 
-            // Ring draws: Summoner 5 every 5 s, Cleric 2 every 5 s.
+            // Ring draws: Summoner 5 every 5 s, Cleric CLERIC_DRAW every 5 s.
             let draws = match u.kind {
-                UnitKind::Summoner => 5,
-                UnitKind::Hero(CardKind::Cleric) => 2,
+                UnitKind::Summoner => mods.summoner_draw,
+                UnitKind::Hero(CardKind::Cleric) => CLERIC_DRAW,
                 _ => 0,
             };
             if draws > 0 {
@@ -617,6 +736,7 @@ impl Battle {
                 if !u.hit_done && frame >= u.hit_frame {
                     u.hit_done = true;
                     let mut curse_at: Option<Vec2> = None;
+                    let mut stomp = false;
                     if let Some(e) = u.target.and_then(|id| enemies.iter_mut().find(|e| e.id == id && e.hp > 0.0)) {
                         let dmg = u.dmg.max(0.0);
                         match u.kind {
@@ -633,6 +753,43 @@ impl Battle {
                                     done: false,
                                 });
                             }
+                            // Two arrows, each with its own chance of a critical hit.
+                            UnitKind::Hero(CardKind::Hunter) => {
+                                let from = u.pos + vec2(0.0, -10.0);
+                                let dir = (e.pos - from).normalize_or_zero();
+                                for i in 0..2 {
+                                    let crit = if rng.chance(HUNTER_CRIT.0) { HUNTER_CRIT.1 } else { 1.0 };
+                                    projectiles.push(Projectile {
+                                        kind: ProjKind::Arrow,
+                                        pos: from - dir * (i as f32 * 30.0),
+                                        dir,
+                                        speed: 600.0,
+                                        dmg: dmg * crit,
+                                        target: e.id,
+                                        curse: u.curse_stacks,
+                                        done: false,
+                                    });
+                                }
+                            }
+                            UnitKind::Hero(CardKind::FireMage) => {
+                                let from = u.pos + vec2(0.0, -14.0);
+                                projectiles.push(Projectile {
+                                    kind: ProjKind::Fire,
+                                    pos: from,
+                                    dir: (e.pos - from).normalize_or_zero(),
+                                    speed: 600.0,
+                                    dmg,
+                                    target: e.id,
+                                    curse: u.curse_stacks,
+                                    done: false,
+                                });
+                            }
+                            UnitKind::Hero(CardKind::Barbarian) => {
+                                hit_enemy(e, dmg);
+                                curse_at = Some(e.pos);
+                                stomp = rng.chance(BARBARIAN_STUN.0);
+                                effects.push(Effect { kind: EffectKind::Puff(16.0), pos: e.pos, t: 0.0, dur: 0.3 });
+                            }
                             UnitKind::Hero(CardKind::Mage) => {
                                 hit_enemy(e, dmg);
                                 curse_at = Some(e.pos);
@@ -647,6 +804,13 @@ impl Battle {
                     }
                     if let Some(c) = curse_at {
                         curse_area(enemies, effects, c, u.curse_stacks);
+                    }
+                    if stomp {
+                        for e in enemies.iter_mut().filter(|e| in_range(u.pos, e.pos, BARBARIAN_STUN.1)) {
+                            let t = BARBARIAN_STUN.2 * if e.kind.is_boss() { BOSS_STUN } else { 1.0 };
+                            e.stun = e.stun.max(t);
+                        }
+                        effects.push(Effect { kind: EffectKind::Stomp, pos: u.pos, t: 0.0, dur: 0.5 });
                     }
                 }
                 if frame >= ATTACK_END_FRAME {
@@ -694,7 +858,7 @@ impl Battle {
     }
 
     fn update_enemies(&mut self, dt: f32) {
-        let Battle { units, enemies, grid, flows, .. } = self;
+        let Battle { units, enemies, grid, flows, effects, mods, .. } = self;
         let summoner = units.iter().find(|u| u.is_summoner()).map(|u| u.id);
         let field = |id: u32| flows.iter().find(|(i, _)| *i == id).map(|(_, f)| f);
         for e in enemies.iter_mut() {
@@ -703,6 +867,10 @@ impl Battle {
                 e.cooldown -= dt;
             }
             e.flash = (e.flash - dt).max(0.0);
+            if e.stun > 0.0 {
+                e.stun -= dt;
+                continue;
+            }
             e.phase += dt * 6.0;
 
             // Target: the nearest unit, re-checked every tick. If there's no
@@ -720,12 +888,25 @@ impl Battle {
             e.target = Some(tid);
             let Some(t) = units.iter_mut().find(|u| u.id == tid) else { continue };
 
-            if persp_dist(e.pos, t.pos) <= MONSTER_RANGE {
+            // Bosses use the heroes' ellipse, so whoever they can hit in a
+            // straight line up or down can also hit back.
+            let close = if e.kind.is_boss() {
+                in_range(e.pos, t.pos, e.kind.reach())
+            } else {
+                persp_dist(e.pos, t.pos) <= e.kind.reach()
+            };
+            if close {
                 e.attacking = true;
                 if e.cooldown <= 0.0 {
                     e.cooldown = ENEMY_ATTACK_DELAY;
                     t.hp -= s.dmg;
                     t.flash = 0.15;
+                    if e.kind == EnemyKind::ElderBeholder {
+                        effects.push(Effect { kind: EffectKind::Gaze(t.pos), pos: e.pos, t: 0.0, dur: 0.35 });
+                    }
+                    if t.is_summoner() && mods.thorns > 0.0 {
+                        hit_enemy(e, mods.thorns);
+                    }
                 }
                 continue;
             }
@@ -757,7 +938,7 @@ impl Battle {
                 None => tpos,
             };
             let dir = (goal - e.pos).normalize_or_zero();
-            let step = dir * s.speed * dt;
+            let step = dir * s.speed * mods.monster_speed * dt;
             let next = e.pos + step;
             let before = e.pos;
             if !grid.blocked_at(next) || grid.blocked_at(e.pos) {
@@ -781,10 +962,11 @@ impl Battle {
                     let push = (a - b) / d * (min - d) * 0.25;
                     let pi = enemies[i].pos + push;
                     let pj = enemies[j].pos - push;
-                    if !grid.blocked_at(pi) {
+                    // Small ones make way for a boss, not the other way round.
+                    if !grid.blocked_at(pi) && !enemies[i].kind.is_boss() {
                         enemies[i].pos = pi;
                     }
-                    if !grid.blocked_at(pj) {
+                    if !grid.blocked_at(pj) && !enemies[j].kind.is_boss() {
                         enemies[j].pos = pj;
                     }
                 }
@@ -805,6 +987,15 @@ impl Battle {
             if persp_dist(p.pos, e.pos) <= step.max(6.0) {
                 hit_enemy(e, p.dmg);
                 let c = e.pos;
+                let id = e.id;
+                if p.kind == ProjKind::Fire {
+                    for o in enemies.iter_mut() {
+                        if o.id != id && o.hp > 0.0 && in_range(c, o.pos, FIRE_SPLASH.1) {
+                            hit_enemy(o, p.dmg * FIRE_SPLASH.0);
+                        }
+                    }
+                    effects.push(Effect { kind: EffectKind::Burst, pos: c, t: 0.0, dur: 0.3 });
+                }
                 curse_area(enemies, effects, c, p.curse);
                 p.done = true;
                 continue;
@@ -831,6 +1022,15 @@ impl Battle {
         self.arcana += gained;
         for (p, r) in puffs {
             self.fx(EffectKind::Puff(r), p, 0.4);
+        }
+        if self.second_life {
+            if let Some(u) = self.units.iter_mut().find(|u| u.is_summoner() && u.hp <= 0.0) {
+                u.hp = u.max_hp * 0.5;
+                let p = u.pos;
+                self.second_life = false;
+                self.fx(EffectKind::Text("Phylactery".into()), p, 1.5);
+                self.fx(EffectKind::Sacrifice, p, 0.9);
+            }
         }
         if self.units.iter().any(|u| u.is_summoner() && u.hp <= 0.0) {
             self.outcome = Some(Outcome::Lost);
@@ -873,14 +1073,17 @@ pub fn opening_hand(deck: &mut Vec<Card>) -> Vec<Card> {
 /// Damage = dmg * (1 - RES - RES_BONUS). Curse makes RES_BONUS negative.
 pub fn hit_enemy(e: &mut Enemy, dmg: f32) {
     let mult = 1.0 - e.kind.stats().res - e.res_bonus;
-    e.hp -= dmg * mult;
+    e.hp -= dmg * mult * (1.0 - e.shield);
     e.flash = 0.12;
 }
 
 /// Each Curse card on the attacker lowers the target's resistance by 0.5,
-/// with no cap and no expiry.
+/// with no expiry and no cap, except on a boss (BOSS_CURSE_CAP).
 pub fn curse_enemy(e: &mut Enemy, stacks: u32) {
     e.res_bonus -= 0.5 * stacks as f32;
+    if e.kind.is_boss() {
+        e.res_bonus = e.res_bonus.max(-BOSS_CURSE_CAP);
+    }
 }
 
 /// REMAKE CHANGE 2 (see CHANGES_FROM_ORIGINAL.md): in the original, Curse only

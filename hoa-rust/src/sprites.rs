@@ -278,12 +278,26 @@ fn look_for(id: u32, start_right: bool, to_target: Option<Vec2>) -> Look {
 fn key(kind: UnitKind) -> Option<&'static str> {
     Some(match kind {
         UnitKind::Summoner => "summoner",
-        UnitKind::Hero(CardKind::Archer) => "archer",
-        UnitKind::Hero(CardKind::Warrior) => "warrior",
-        UnitKind::Hero(CardKind::Mage) => "mage",
-        UnitKind::Hero(CardKind::Cleric) => "cleric",
-        _ => return None,
+        // Evolved heroes borrow the base hero's sheet, tinted, until theirs is in.
+        UnitKind::Hero(k) => match k.base_form() {
+            CardKind::Archer => "archer",
+            CardKind::Warrior => "warrior",
+            CardKind::Mage => "mage",
+            CardKind::Cleric => "cleric",
+            _ => return None,
+        },
     })
+}
+
+/// Tint and size for a unit: evolved heroes are coloured and a bit bigger.
+fn tint(kind: UnitKind) -> (Color, f32) {
+    match kind {
+        UnitKind::Summoner => (WHITE, 1.15),
+        UnitKind::Hero(CardKind::Hunter) => (Color::new(1.0, 0.72, 0.50, 1.0), 1.12),
+        UnitKind::Hero(CardKind::Barbarian) => (Color::new(1.0, 0.55, 0.50, 1.0), 1.18),
+        UnitKind::Hero(CardKind::FireMage) => (Color::new(1.0, 0.60, 0.42, 1.0), 1.12),
+        _ => (WHITE, 1.0),
+    }
 }
 
 fn with_sheet<R>(kind: UnitKind, f: impl FnOnce(&SheetDef, &Texture2D, &[Option<Texture2D>]) -> R) -> Option<R> {
@@ -345,7 +359,7 @@ fn resolve<'a>(sheet: &'a SheetDef, pose: Pose) -> Option<(&'a ClipDef, f32, f32
         Pose::Work(f) => sheet.work.as_ref().or(sheet.attack.as_ref()).map(|c| (c, f, 1.0)),
         Pose::Idle(t) => match sheet.idle.as_ref() {
             Some(c) => Some((c, t, 1.0)),
-            None => sheet.attack.as_ref().map(|c| (c, 0.0, 1.0 + (t * 2.4).sin() * 0.015)),
+            None => sheet.attack.as_ref().or(sheet.work.as_ref()).map(|c| (c, 0.0, 1.0 + (t * 2.4).sin() * 0.015)),
         },
     }
 }
@@ -388,13 +402,14 @@ pub fn draw_unit_sprite(u: &Unit, target: Option<Vec2>, drawing: bool, time: f32
         let pose = pose_for(sheet, u, target.is_some(), drawing, time);
         let Some((clip, f, breathe)) = resolve(sheet, pose) else { return false };
         // The sheets carry their own shadow under the feet.
-        let feet = u.pos + vec2(0.0, u.radius() * 0.8);
+        let feet = feet_at(u.pos, u.radius());
         let look = look_for(u.id, sheet.faces_right, target.map(|t| t - u.pos));
         // Face the target's side, as in the original: mirror when it is on
         // the side the sheet doesn't face.
         let flip = look.right != sheet.faces_right;
-        let color = if u.flash > 0.0 { Color::new(1.0, 0.72, 0.72, 1.0) } else { WHITE };
-        let h = sheet.draw_height * if u.is_summoner() { 1.15 } else { 1.0 } * breathe;
+        let (tone, size) = tint(u.kind);
+        let color = if u.flash > 0.0 { Color::new(1.0, 0.72 * tone.g, 0.72 * tone.b, 1.0) } else { tone };
+        let h = sheet.draw_height * size * breathe;
         // Effects aimed upward go behind the hero, the rest in front.
         let mut layers: Vec<(&FxDef, &Texture2D, &[[u16; 4]], Vec2)> = Vec::new();
         for (fx, ft) in sheet.fx.iter().zip(fx_tex.iter()) {
@@ -426,15 +441,45 @@ pub fn draw_unit_sprite(u: &Unit, target: Option<Vec2>, drawing: bool, time: f32
     .unwrap_or(false)
 }
 
-/// A still hero for cards and menus, centred on `pos`, about `r * 4` tall.
+/// Where a unit's feet are drawn for a unit standing at `pos`. As in the
+/// original, a hero's position is its feet: the preview follows the pointer
+/// with its feet on it, and the hero is created at that same point. The
+/// placed hero and the preview both use this, so they always match.
+pub fn feet_at(pos: Vec2, _radius: f32) -> Vec2 {
+    pos
+}
+
+/// The placement preview: the hero itself, drawn exactly where it will stand
+/// (same feet, size and tint as the placed hero), over a dark shade, tinted
+/// blue-grey when the spot is free and black when it isn't, as in the
+/// original. Returns false with no sheet.
+pub fn draw_ghost(kind: UnitKind, pos: Vec2, radius: f32, ok: bool) -> bool {
+    with_sheet(kind, |sheet, tex, _| {
+        let Some(clip) = sheet.idle.as_ref().or(sheet.attack.as_ref()).or(sheet.work.as_ref()) else { return false };
+        let feet = feet_at(pos, radius);
+        let (tone, size) = tint(kind);
+        let _ = radius;
+        // The original's shade: a soft dark ellipse on the ground, 25 by
+        // 18.75 px, centred on the point where the feet will be.
+        draw_ellipse(feet.x, feet.y, 25.0, 18.75, 0.0, Color::new(0.08, 0.08, 0.08, 0.3));
+        // The original tints a free spot blue-grey and shows a black
+        // silhouette where the hero can't stand.
+        let c = if ok { Color::new(0.5 * tone.r, 0.5 * tone.g, 0.85 * tone.b, 0.85) } else { Color::new(0.0, 0.0, 0.0, 0.7) };
+        blit(sheet, tex, frame_rect(clip, 0.0), feet, sheet.draw_height * size, false, c);
+        true
+    })
+    .unwrap_or(false)
+}
+
+/// A still hero for cards and menus, centred on `pos`; the body is about `r * 2.4` tall.
 /// Returns false when there is no sheet.
 pub fn draw_icon(kind: UnitKind, pos: Vec2, r: f32) -> bool {
     with_sheet(kind, |sheet, tex, _| {
         let Some(clip) = sheet.idle.as_ref().or(sheet.attack.as_ref()).or(sheet.work.as_ref()) else { return false };
-        let h = r * 4.4;
-        // Put the middle of the cell's height on pos.
-        let feet = pos + vec2(0.0, (sheet.anchor[1] / sheet.cell[1] - 0.5) * h);
-        blit(sheet, tex, frame_rect(clip, 0.0), feet, h, false, WHITE);
+        // The body fills about a third of the cell, above the feet.
+        let h = r * 7.0;
+        let feet = pos + vec2(0.0, r * 1.15);
+        blit(sheet, tex, frame_rect(clip, 0.0), feet, h, false, tint(kind).0);
         true
     })
     .unwrap_or(false)

@@ -6,6 +6,10 @@ edition = "2024"
 [dependencies]
 macroquad = { version = "0.4", default-features = false }
 
+[features]
+# Native only: saves a picture of every screen between stages (src/shots.rs).
+shots = []
+
 [profile.release]
 opt-level = "s"
 lto = true
