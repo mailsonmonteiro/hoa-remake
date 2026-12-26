@@ -1,0 +1,68 @@
+{
+ "_about": "The seven map characters, one transparent PNG each, front three-quarter view. Three reuse the designer's own unused drawings; four are new.",
+ "files": [
+  {
+   "name": "trainer.png",
+   "character": "Trainer",
+   "size": [
+    436,
+    400
+   ],
+   "origin": "the designer's own unused drawing (gladiator with twin swords), rendered from the master file; nothing generated"
+  },
+  {
+   "name": "chiron.png",
+   "character": "Chiron",
+   "size": [
+    1024,
+    1024
+   ],
+   "origin": "new, generated in the hero style"
+  },
+  {
+   "name": "mage.png",
+   "character": "Mage",
+   "size": [
+    416,
+    400
+   ],
+   "origin": "the designer's own unused drawing (hooded wizard with a green orb), rendered from the master file; nothing generated"
+  },
+  {
+   "name": "dealer.png",
+   "character": "Dealer",
+   "size": [
+    418,
+    400
+   ],
+   "origin": "the designer's own unused drawing (bandit in a sombrero), rendered from the master file; nothing generated"
+  },
+  {
+   "name": "witch.png",
+   "character": "Witch",
+   "size": [
+    1024,
+    1024
+   ],
+   "origin": "new, generated in the hero style"
+  },
+  {
+   "name": "old_lady.png",
+   "character": "Old lady",
+   "size": [
+    1024,
+    1024
+   ],
+   "origin": "new, generated in the hero style"
+  },
+  {
+   "name": "maiden.png",
+   "character": "Maiden",
+   "size": [
+    1024,
+    1024
+   ],
+   "origin": "new, generated in the hero style"
+  }
+ ]
+}
