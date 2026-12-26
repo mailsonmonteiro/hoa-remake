@@ -16,7 +16,7 @@
 
 use crate::battle::Enemy;
 use crate::data::*;
-use crate::map::persp_dist;
+use crate::map::{persp_dist, PERSPECTIVE};
 use crate::monster_sheets::MONSTERS;
 use crate::sprites::{blit, clip_len, dir8, draw_fx, face_right, first_hit, frame_rect, load_png, ClipDef, SheetDef};
 use macroquad::prelude::*;
@@ -42,6 +42,8 @@ pub const BODY_PER_RADIUS: f32 = 2.0;
 const FEET: f32 = 0.85;
 /// How far it must walk before it may turn round, in pixels.
 const TURN_AFTER: f32 = 3.0;
+/// Seconds around a blow that no skill may cover.
+const SLAM_KEEPS: f32 = 0.3;
 
 // ------------------------------------------------------------ timing (pure)
 
@@ -71,10 +73,14 @@ pub fn lunge(f: f32, hit: f32, fps: f32) -> f32 {
     k * k * (3.0 - 2.0 * k)
 }
 
-/// Seconds until a walking monster reaches its target, in a straight line.
-fn contact_in(e: &Enemy, target: Vec2, speed_mult: f32) -> f32 {
-    let gap = persp_dist(e.pos, target) - e.kind.reach();
-    gap.max(0.0) / (e.kind.stats().speed * speed_mult).max(1.0)
+/// Seconds until a walking monster can hit its target, in a straight line.
+/// Measures reach the way battle.rs does: an ellipse for bosses, and the
+/// looser up-and-down distance for the rest.
+fn contact_in(kind: EnemyKind, pos: Vec2, target: Vec2, speed_mult: f32) -> f32 {
+    let to = target - pos;
+    let measured = if kind.is_boss() { vec2(to.x, to.y / PERSPECTIVE).length() } else { persp_dist(pos, target) };
+    let left = (1.0 - kind.reach() / measured.max(0.001)).max(0.0);
+    to.length() * left / (kind.stats().speed * speed_mult).max(1.0)
 }
 
 // ------------------------------------------------------------- drawing
@@ -174,10 +180,14 @@ pub fn draw_enemy_sprite(e: &Enemy, target: Option<Vec2>, speed_mult: f32) -> bo
 
         // Stunned: it holds still.
         let blow = m.sheet.attack.as_ref().filter(|_| e.stun <= 0.0).and_then(|a| {
-            let next = if e.attacking { Some(e.cooldown) } else { target.map(|t| contact_in(e, t, speed_mult).max(e.cooldown)) };
+            let next = if e.attacking { Some(e.cooldown) } else { target.map(|t| contact_in(e.kind, e.pos, t, speed_mult).max(e.cooldown)) };
             blow_frame(clip_len(a), first_hit(a), a.fps, ENEMY_ATTACK_DELAY, e.cooldown, next).map(|f| (a, f))
         });
-        let skill = m.skill.as_ref().filter(|_| e.stun <= 0.0 && blow.is_none()).and_then(|s| {
+        // The King's Babies pop out right then, so his spit beats a wind-up,
+        // though not a slam that is landing.
+        let landing = blow.is_some_and(|(a, f)| (f - first_hit(a)).abs() < a.fps * SLAM_KEEPS);
+        let free = blow.is_none() || (e.kind == EnemyKind::SlimeKing && !landing);
+        let skill = m.skill.as_ref().filter(|_| e.stun <= 0.0 && free).and_then(|s| {
             let f = match e.kind {
                 // Its heal comes round on a timer, so the wind-up can lead it.
                 EnemyKind::SkullLord => {
@@ -187,6 +197,7 @@ pub fn draw_enemy_sprite(e: &Enemy, target: Option<Vec2>, speed_mult: f32) -> bo
             };
             (f >= 0.0 && f < clip_len(s)).then_some((s, f))
         });
+        let blow = blow.filter(|_| skill.is_none());
         let (clip, f) = if let Some(b) = blow {
             b
         } else if let Some(s) = skill {
@@ -300,6 +311,24 @@ mod tests {
         assert_eq!(blow_frame(LEN, HIT, FPS, d, 0.0, Some(3.0)), None);
         assert_eq!(blow_frame(LEN, HIT, FPS, d, 0.0, None), None);
         assert!(blow_frame(LEN, HIT, FPS, d, 0.0, Some(0.2)).is_some());
+    }
+
+    #[test]
+    fn arrival_is_when_the_battle_says_it_can_hit() {
+        use crate::map::in_range;
+        let at = vec2(300.0, 200.0);
+        for kind in [EnemyKind::Baby, EnemyKind::SlimeKing, EnemyKind::SkullLord, EnemyKind::ElderBeholder] {
+            for i in 0..16 {
+                let dir = Vec2::from_angle(i as f32 * std::f32::consts::TAU / 16.0);
+                let pos = at + dir * 160.0;
+                let t = contact_in(kind, pos, at, 1.0);
+                let hits = |secs: f32| {
+                    let p = pos - dir * kind.stats().speed * secs;
+                    if kind.is_boss() { in_range(p, at, kind.reach()) } else { persp_dist(p, at) <= kind.reach() }
+                };
+                assert!(!hits(t - 0.05) && hits(t + 0.05), "{kind:?} direction {i}");
+            }
+        }
     }
 
     #[test]

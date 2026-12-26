@@ -231,10 +231,22 @@ This file only covers the remake's changes.
 - Code: `discard` in src/battle.rs. Test:
   `a_discard_goes_under_the_deck_and_draws_the_top_card`.
 
+### 16. Slimes animated from the original drawings (2026-12-26)
+- Original: the three small slimes have one 30-frame hop, and every other
+  monster is a still picture.
+- Remake: the same drawings, not redrawn, now move. The Slime Baby, Slime
+  Fighter, Slime Demon and Slime King each have a walk, an attack and a
+  resting clip, and the King has one more for when his Babies pop out.
+- Looks only: health, damage, speed, reach and attack timing are unchanged.
+  The drawn blow lands at the moment the damage does.
+- The Skull Lord and the Elder Beholder are still drawn in code.
+- Art: hoa-art/monster-sheets. Code: src/monsters.rs, src/monster_sheets.rs
+  (written by tools/import_monsters.py). Tests: in src/monsters.rs.
+
 Changes 5 to 15: the numbers the designer didn't set are starting values, marked
-START in hoa-source/hoa_balance.yaml under `progression`. Characters, bosses
-and artifacts are drawn in code, and evolved heroes borrow the base hero's
-animation with a tint and a star. Code: src/progression.rs, src/run.rs,
+START in hoa-source/hoa_balance.yaml under `progression`. Characters, the last
+two bosses and artifacts are drawn in code, and evolved heroes borrow the base
+hero's animation with a tint and a star. Code: src/progression.rs, src/run.rs,
 src/between.rs, src/npc_art.rs, src/battle.rs. Tests: src/sim_tests.rs.
 
 ## Choices made where the original was unclear or incomplete
