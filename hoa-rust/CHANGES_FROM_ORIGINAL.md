@@ -242,6 +242,22 @@ This file only covers the remake's changes.
 - Art: hoa-art/monster-sheets. Code: src/monsters.rs, src/monster_sheets.rs
   (written by tools/import_monsters.py). Tests: in src/monsters.rs.
 
+### 17. Trees, rocks and props redrawn in the 2021 style (2026-12-26)
+- Original: the Fase 1 map paints round dark-green trees, apple trees, grey
+  boulders, bushes, a fallen log and a signpost into the map picture.
+- Remake (change 3) drew trees, pines, bushes, rocks and the cabin in code.
+  Now they are 21 cut-out pictures from one Nano Banana sheet made after the
+  2021 props, so they share one style: round and apple trees, boulders and
+  rocks, bushes, a log, a stump and the cabin. Pines are gone, as in the
+  original. Signpost, flowers and grass tuft are cut but not placed yet.
+- Sizes follow the 2021 map, not the sheet: trees about 56 game px tall,
+  cabin 66, boulders 24 to 30, bushes 16, rocks 10 to 16.
+- Trees stand a little further apart inside the same blocked areas (as in
+  the original woods), and logs and stumps take some rock spots. Paths,
+  blocked areas, sway, shadows and see-through trees are unchanged.
+- Art: assets/props (cut by tools/import_props.py, sizes in
+  assets/props/props.json). Code: src/scenery.rs, src/prop_art.rs.
+
 ### 18. The last two bosses animated from the original drawings (2026-12-26)
 - Remake: the Skull Lord of stage 6 is the hooded black and gold skull with the
   bone staff, a boss drawn for the original that never got into it. The
