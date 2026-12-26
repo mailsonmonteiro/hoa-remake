@@ -1,0 +1,37 @@
+{
+ "_about": "Cleric clips for the game, from the same rig and drawing as hoa-art/sheets/cleric.png. Every cell is the full 700x700 animation frame scaled to 256; frames run left to right, top to bottom and count from 0. 'work' is a calm seamless loop with no jump, played while the Cleric is working. 'collect' is a one-shot small jump to play at the moment Arcana is collected; it starts and ends on work's first frame, and its hit frame is the top of the jump, when the gem flashes.",
+ "file": "cleric.png",
+ "cell": [
+  256,
+  256
+ ],
+ "columns": 8,
+ "rows": 5,
+ "frames": 36,
+ "fps": 20,
+ "source_frame_px": 700,
+ "scale": 0.36571,
+ "frame_index_base": 0,
+ "feet_anchor": [
+  109.7,
+  209.6
+ ],
+ "body_height": 73.4,
+ "faces": "right; flip horizontally to face left",
+ "clips": {
+  "work": {
+   "start": 0,
+   "count": 24,
+   "loops": true
+  },
+  "collect": {
+   "start": 24,
+   "count": 12,
+   "loops": false,
+   "hit_frame": 5,
+   "hits": [
+    5
+   ]
+  }
+ }
+}
