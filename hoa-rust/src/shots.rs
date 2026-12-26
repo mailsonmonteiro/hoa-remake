@@ -18,7 +18,8 @@ pub const NAMES: [&str; 43] = [
 ];
 
 /// The pictures to take: all of NAMES, or those named in $HOA_SHOT, separated
-/// by commas. Also "land_<id>", a stage's land, and "fight_<id>", a fight on it.
+/// by commas. Also "land_<id>", a stage's land, "fight_<id>", a fight on it,
+/// and "brew_<id>", the same with the Alchemist and its evolutions (change 26).
 pub fn names() -> Vec<String> {
     match std::env::var("HOA_SHOT") {
         Ok(v) => v.split(',').map(str::to_string).collect(),
@@ -27,7 +28,7 @@ pub fn names() -> Vec<String> {
 }
 
 /// The land `id` in a stage it is made for, with heroes in a fight or not.
-fn land(app: &mut App, id: &str, fight: bool) {
+fn land(app: &mut App, id: &str, fight: bool, brew: bool) {
     let map = stages::all().iter().find(|m| m.id == id).expect("a stage id");
     let mut run = Run::on(77, vec![map; 9]);
     for k in [CardKind::Archer, CardKind::Mage, CardKind::Warrior, CardKind::Archer, CardKind::Mage] {
@@ -39,7 +40,10 @@ fn land(app: &mut App, id: &str, fight: bool) {
     b.start();
     if fight {
         b.arcana = 3000;
-        let kinds = [CardKind::Warrior, CardKind::Archer, CardKind::Mage, CardKind::Warrior, CardKind::Archer, CardKind::Mage];
+        let kinds = match brew {
+            true => [CardKind::Alchemist; 6],
+            false => [CardKind::Warrior, CardKind::Archer, CardKind::Mage, CardKind::Warrior, CardKind::Archer, CardKind::Mage],
+        };
         let hand = std::mem::take(&mut b.hand);
         for (i, k) in kinds.into_iter().enumerate() {
             b.hand = vec![Card::new(k)];
@@ -50,8 +54,8 @@ fn land(app: &mut App, id: &str, fight: bool) {
                     break;
                 }
             }
-            if i % 3 == 1 {
-                b.units.last_mut().unwrap().evolve();
+            if i % 3 == 1 || brew && i % 3 == 2 {
+                b.units.last_mut().unwrap().evolve(k.evolutions()[if brew { i % 3 - 1 } else { 0 }]);
             }
         }
         b.hand = vec![Card::new(CardKind::Cleric)];
@@ -69,6 +73,10 @@ fn land(app: &mut App, id: &str, fight: bool) {
         while guard < 60 * 600 {
             guard += 1;
             b.update(1.0 / 60.0);
+            // A spell goes into the flasks from time to time.
+            if brew && guard % 400 == 1 {
+                b.mix_spell([CardKind::Cure, CardKind::Curse, CardKind::Endurance][(guard / 400) % 3]);
+            }
             if b.enemies.iter().any(|e| e.kind.is_boss() && e.travelled > 170.0) {
                 break;
             }
@@ -136,7 +144,9 @@ fn boss(run: &mut Run, stage: usize) {
     }
     for i in 0..b.units.len() {
         if i % 2 == 0 {
-            b.units[i].evolve();
+            if let UnitKind::Hero(k) = b.units[i].kind {
+                b.units[i].evolve(k.evolutions()[0]);
+            }
         }
     }
     for u in b.units.iter_mut() {
@@ -199,7 +209,7 @@ fn evolved(run: &mut Run, step: usize) {
         if let Err(e) = b.play_card(0, vec2(x, y)) {
             println!("{k:?} at {x},{y}: {e:?}");
         } else if i % 2 == 1 {
-            b.units.last_mut().unwrap().evolve();
+            b.units.last_mut().unwrap().evolve(k.evolutions()[0]);
         }
     }
     b.start();
@@ -234,10 +244,13 @@ pub fn setup(app: &mut App, name: &str) {
     app.help = name == "help";
     app.deck_open = name.starts_with("deck");
     if let Some(id) = name.strip_prefix("land_") {
-        return land(app, id, false);
+        return land(app, id, false, false);
+    }
+    if let Some(id) = name.strip_prefix("brew_") {
+        return land(app, id, true, true);
     }
     if let Some(id) = name.strip_prefix("fight_") {
-        return land(app, id, true);
+        return land(app, id, true, false);
     }
     match name {
         "title" | "help" => app.screen = Screen::Title,
@@ -352,6 +365,14 @@ pub fn setup(app: &mut App, name: &str) {
         }
         "trainer" => visit(&mut run, Npc::Trainer),
         "centaur" => visit(&mut run, Npc::Centaur),
+        "centaur_brew" => {
+            for k in [CardKind::Alchemist, CardKind::Druid, CardKind::Necromancer] {
+                run.deck.push(Card::new(k));
+            }
+            visit(&mut run, Npc::Centaur);
+            let v = run.at;
+            run.visits[v].wares = CENTAUR_CARDS[2..].iter().map(|k| Some(crate::run::Ware::Card(*k))).collect();
+        }
         "mage" => visit(&mut run, Npc::Mage),
         "dealer" => visit(&mut run, Npc::Dealer),
         "witch" => {

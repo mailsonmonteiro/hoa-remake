@@ -297,6 +297,9 @@ fn spell_art(k: CardKind) -> &'static str {
 /// The picture on a card, without the card: standing on `foot`, inside a box
 /// `w` wide and `h` tall.
 fn card_picture(k: CardKind, foot: Vec2, w: f32, h: f32, tint: Color) {
+    if crate::alchemy_art::body(k).is_some() {
+        return crate::alchemy_art::card_picture(k, foot, w.min(h), tint.r < 0.99 || tint.a < 0.99);
+    }
     let name = if k.is_spell() { spell_art(k) } else { hero_art(k) };
     with(name, |t| {
         let s = (w / t.width()).min(h / t.height());

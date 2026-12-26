@@ -378,6 +378,34 @@ This file only covers the remake's changes.
 - The ground is painted by the game's own code, so both look the same.
 - No rule or number changed. Code: tools/stage-builder (see its README.md).
 
+### 26. The Alchemist, the Druid and the Necromancer (2026-12-26)
+- Original: all three were drawn and never coded.
+- Remake: the Alchemist is a fifth base card (50 Arcana, 120 crystals, also a
+  prize). It throws a flask that splashes and leaves a puddle for 4 seconds.
+  Puddles add up.
+- Every spell card you play also goes into the next 3 flasks of each Alchemist
+  in the field: Thunder stuns, Cure heals your units in the puddle, Endurance
+  shields them, Curse curses, Eagle Eyes doubles the puddle's area. The dot
+  beside the Alchemist shows the spell.
+- A hero can now have more than one evolution, and the card you play decides:
+  - Druid: its hits root a monster to the spot, it grows up to two thorn trees
+    that monsters go for, and beside a well it puts a little Arcana back.
+  - Necromancer: monsters that die near it rise as skeletons that fight for
+    you, three at most, for 15 seconds. Not bosses.
+- Trees and skeletons hold no card and can't be levelled, sacrificed or given
+  a spell.
+- The Trainer now shows 4 of his 5 cards, and Chiron 3 of his 5, first those
+  that fit the heroes in your deck.
+- Every number is a starting guess (START in hoa_balance.yaml, under
+  progression.alchemist_line). The test bot wins
+  64.5% of runs without the line, 60.8% taking it like any other hero, 68.2%
+  favoring it, 67.0% with Druids only and 58.9% with Necromancers only (2,000
+  runs each on the 15 stages).
+- Shapes drawn in code until the three heroes' animations are packed. They
+  use sounds that were already in the game.
+- Code: src/alchemy.rs, src/alchemy_art.rs, src/data.rs, src/battle.rs,
+  src/run.rs. Tests: src/alchemy_tests.rs, src/sim_tests.rs.
+
 Changes 5 to 15: the numbers the designer didn't set are starting values, marked
 START in hoa-source/hoa_balance.yaml under `progression`. Characters
 and artifacts are drawn in code (characters: see change 23), and evolved heroes carry a gold star. Code: src/progression.rs, src/run.rs,

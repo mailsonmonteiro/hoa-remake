@@ -32,9 +32,38 @@ enum Levels {
 struct Skill {
     levels: Levels,
     discard: bool,
+    brew: Brew,
 }
 
-const FULL: Skill = Skill { levels: Levels::Keen, discard: true };
+/// What the bot thinks of the Alchemist and its evolutions (change 26).
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Brew {
+    Avoid,
+    /// Like any other fighter.
+    Any,
+    Favor,
+    /// Favor, and only one of the two evolutions.
+    Only(CardKind),
+}
+
+fn is_brew(k: CardKind) -> bool {
+    k.base_form() == CardKind::Alchemist
+}
+
+/// Damage a second as the bot sees it. A flask's puddle counts, for a monster
+/// and a half.
+fn hurts(k: crate::battle::UnitKind, dmg: f32, delay: f32) -> f32 {
+    let per_blow = match k {
+        crate::battle::UnitKind::Hero(CardKind::Alchemist) => {
+            let extra = dmg - base_hero(CardKind::Alchemist).dmg;
+            (dmg + (crate::alchemy::PUDDLE.0 + extra * crate::alchemy::PUDDLE_BONUS) * crate::alchemy::PUDDLE.1) * 1.5
+        }
+        _ => dmg,
+    };
+    per_blow.max(0.0) / (delay + 0.483)
+}
+
+const FULL: Skill = Skill { levels: Levels::Keen, discard: true, brew: Brew::Any };
 
 /// Swaps the least useful card while better ones are still in the deck.
 fn bot_discard(b: &mut Battle) {
@@ -78,7 +107,7 @@ fn bot_levels(b: &mut Battle, levels: Levels) {
         let u = &b.units[i];
         let mut n = u.clone();
         n.level_up();
-        let power = |u: &crate::battle::Unit| u.dps() * (0.5 + u.range / 200.0) + u.max_hp / 60.0;
+        let power = |u: &crate::battle::Unit| hurts(u.kind, u.dmg, u.delay) * (0.5 + u.range / 200.0) + u.max_hp / 60.0;
         (power(&n) - power(u)) / u.upgrade_price().unwrap() as f32
     };
     let best = (0..b.units.len())
@@ -147,7 +176,7 @@ fn bot_turn(b: &mut Battle) {
     // Best fighters first; they are the ones worth the Arcana.
     let worth = |c: &Card| {
         let s = c.hero_stats();
-        s.dmg / (s.delay + 0.483) * (0.5 + s.range / 200.0) + s.hp / 60.0
+        hurts(Hero(c.kind), s.dmg, s.delay) * (0.5 + s.range / 200.0) + s.hp / 60.0
     };
     // An evolution with a hero to play it on comes before anything else.
     let ready: Vec<CardKind> = b.hand.iter().map(|c| c.kind).filter(|k| b.evolvable(*k).next().is_some()).collect();
@@ -235,7 +264,13 @@ fn best_fighter(run: &Run, fits: impl Fn(&Card) -> bool) -> Option<usize> {
         })
 }
 
-fn between(run: &mut Run, style: Style, rng: &mut Rng) {
+fn between(run: &mut Run, style: Style, brew: Brew, rng: &mut Rng) {
+    let loves = matches!(brew, Brew::Favor | Brew::Only(_));
+    let bans = |k: CardKind| match brew {
+        Brew::Avoid => is_brew(k),
+        Brew::Only(one) => is_brew(k) && k.is_evolution() && k != one,
+        _ => false,
+    };
     match run.phase {
         Phase::Maiden => {
             let i = match style {
@@ -249,6 +284,8 @@ fn between(run: &mut Run, style: Style, rng: &mut Rng) {
                 return run.skip_prize();
             }
             let score = |p: &Prize| match p {
+                Prize::Card(k) if bans(*k) => 0,
+                Prize::Card(CardKind::Alchemist) if loves => 97,
                 Prize::Card(k) if k.is_fighter() => 90,
                 Prize::Card(CardKind::Thunder) => 60,
                 Prize::Card(CardKind::Cleric) => 40,
@@ -312,13 +349,27 @@ fn between(run: &mut Run, style: Style, rng: &mut Rng) {
                 if style != Style::Miser {
                     let mut wares: Vec<usize> = (0..v.wares.len()).collect();
                     if v.npc == Npc::Centaur && style == Style::Sensible {
-                        wares = vec![1, 2, 0]; // the Barbarian hits hardest
+                        // The Barbarian hits hardest.
+                        use CardKind::*;
+                        let order = [Barbarian, Necromancer, FireMage, Druid, Hunter];
+                        let rank = |i: &usize| match v.wares[*i] {
+                            Some(Ware::Card(k)) if loves && is_brew(k) => 0,
+                            Some(Ware::Card(k)) => 1 + order.iter().position(|o| *o == k).unwrap_or(9),
+                            _ => 99,
+                        };
+                        wares.sort_by_key(rank);
+                    }
+                    if v.npc == Npc::Trainer && loves {
+                        wares.sort_by_key(|&i| !matches!(v.wares[i], Some(Ware::Card(CardKind::Alchemist))));
                     }
                     for i in wares {
                         let have = |k: CardKind| run.deck.iter().filter(|c| c.kind == k).count();
                         let good = match v.wares[i] {
+                            Some(Ware::Card(k)) if bans(k) => false,
                             // No more evolutions than heroes to play them on.
-                            Some(Ware::Card(k)) if k.is_evolution() => have(k) < have(k.base_form()),
+                            Some(Ware::Card(k)) if k.is_evolution() => {
+                                k.base_form().evolutions().iter().map(|e| have(*e)).sum::<usize>() < have(k.base_form())
+                            }
                             Some(Ware::Card(k)) => k.is_fighter() || k == CardKind::Thunder || k == CardKind::Curse,
                             _ => true,
                         };
@@ -369,7 +420,7 @@ fn bot_plays(mut run: Run, style: Style, skill: Skill) -> Run {
             }
             run.finish_stage();
         } else {
-            between(&mut run, style, &mut rng);
+            between(&mut run, style, skill.brew, &mut rng);
         }
     }
     run
@@ -496,7 +547,7 @@ fn levels_and_discards_compared() {
     for (levels, discard) in
         [(Levels::Never, false), (Levels::Never, true), (Levels::Rescue, false), (Levels::Keen, false), (Levels::Keen, true)]
     {
-        bot_table(Style::Sensible, Skill { levels, discard }, n);
+        bot_table(Style::Sensible, Skill { levels, discard, brew: Brew::Any }, n);
     }
 }
 
@@ -509,7 +560,7 @@ fn a_run_follows_the_agreed_order() {
         let mut rng = Rng::new(seed);
         let mut dry = 0;
         assert_eq!(run.phase, Phase::Maiden, "the maiden comes before stage 1");
-        between(&mut run, Style::Random, &mut rng);
+        between(&mut run, Style::Random, Brew::Any, &mut rng);
         for stage in 1..=9 {
             assert_eq!(run.phase, Phase::Battle);
             let b = run.battle.as_mut().unwrap();
@@ -517,7 +568,7 @@ fn a_run_follows_the_agreed_order() {
             b.outcome = Some(Outcome::Won);
             run.crystals = 1000;
             // The boxes are rolled before the prize, so look at the deck now.
-            let can = run.deck.iter().any(|c| c.kind.evolution().is_some());
+            let can = run.deck.iter().any(|c| c.kind.is_fighter());
             run.finish_stage();
             assert_eq!(run.summary.interest, interest_cap(&run.artifacts));
             if stage == 9 {
@@ -544,7 +595,7 @@ fn a_run_follows_the_agreed_order() {
                     dry = if can && !npcs.contains(&Npc::Centaur) { dry + 1 } else { 0 };
                     assert!(dry <= CENTAUR_WAIT);
                 }
-                between(&mut run, Style::Random, &mut rng);
+                between(&mut run, Style::Random, Brew::Any, &mut rng);
             }
             seen.retain(|p| *p != Phase::PactPrize);
             let want = if [3, 6].contains(&stage) {
@@ -729,7 +780,7 @@ fn an_evolution_card_turns_a_matching_hero() {
 fn evolving_never_makes_a_hero_weaker() {
     use CardKind::*;
     let horn = Mods::new(&[Artifact::WarHorn, Artifact::WarBanner], &[], None);
-    for base in [Archer, Warrior, Mage] {
+    for (base, to) in [Archer, Warrior, Mage, Alchemist].iter().flat_map(|b| b.evolutions().iter().map(|e| (*b, *e))) {
         for level in 0..=UPGRADE_MAX {
             for (dmg, speed, range, hp) in [(0, 0, 0, 0), (12, 0, 0, 0), (0, 3, 0, 0), (20, 2, 6, 6), (1, 1, 1, 1)] {
                 for spells in [vec![], vec![Endurance, Curse, EagleEyes], vec![EagleEyes; 4], vec![Curse; 3]] {
@@ -746,11 +797,11 @@ fn evolving_never_makes_a_hero_weaker() {
                         (0..level).for_each(|_| b.units[1].level_up());
                         let old = b.units[1].clone();
                         let u = &mut b.units[1];
-                        assert!(u.evolve());
+                        assert!(u.evolve(to));
                         assert!(u.max_hp >= old.max_hp && u.dmg >= old.dmg && u.range >= old.range && u.regen >= old.regen);
                         assert!(u.dps() >= old.dps() * 0.9999, "{base:?} level {level}: {} to {}", old.dps(), u.dps());
                         assert_eq!((u.level, u.curse_stacks, u.hp), (old.level, old.curse_stacks, u.max_hp));
-                        assert!(!u.evolve(), "no second evolution");
+                        assert!(!u.evolve(to), "no second evolution");
                     }
                 }
             }
@@ -761,13 +812,13 @@ fn evolving_never_makes_a_hero_weaker() {
 #[test]
 fn a_level_on_an_evolved_hero_uses_its_own_gains() {
     let mut b = battle_with(Card::new(CardKind::Warrior), &Mods::default());
-    b.units[1].evolve();
+    b.units[1].evolve(CardKind::Barbarian);
     assert!(b.upgrade(1));
     let u = &b.units[1];
     assert!((u.dmg - 25.0 * 1.135).abs() < 0.01 && u.stun_s == 2.0 && (u.delay - 0.7 * 0.865).abs() < 1e-4);
     let mut b = battle_with(Card::new(CardKind::Archer), &Mods::default());
     assert!(b.upgrade(1));
-    b.units[1].evolve();
+    b.units[1].evolve(CardKind::Hunter);
     assert!((b.units[1].crit_x - 1.65).abs() < 1e-4, "levels bought before evolving count too");
 }
 
@@ -820,9 +871,34 @@ fn chiron_sells_evolution_cards() {
     run.take_route(0);
     run.crystals = EVOLVE_PRICE;
     let n = run.deck.len();
-    assert!(run.buy(1));
+    // The starting deck has no Alchemist, so he shows the other three.
+    let shows: Vec<CardKind> = run.visit().unwrap().wares.iter().map(|w| if let Some(Ware::Card(k)) = w { *k } else { panic!() }).collect();
+    assert_eq!(shows.len(), CENTAUR_SHOWS);
+    assert!(shows.iter().all(|k| k.is_evolution() && !is_brew(*k)), "{shows:?}");
+    let i = shows.iter().position(|k| *k == CardKind::Barbarian).unwrap();
+    assert!(run.buy(i));
     assert_eq!((run.crystals, run.deck.len(), run.deck[n].kind), (0, n + 1, CardKind::Barbarian));
-    assert!(!run.buy(0), "no crystals left");
+    assert!(!run.buy((i + 1) % 3), "no crystals left");
+}
+
+/// How strong the Alchemist line is, against the same bot without it.
+/// `HOA_RUNS=2000 cargo test --release -- --ignored --nocapture alchemist_line_compared`
+#[test]
+#[ignore]
+fn alchemist_line_compared() {
+    let n = std::env::var("HOA_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
+    let one = std::env::var("HOA_BREW").ok();
+    for (name, brew) in [
+        ("avoid", Brew::Avoid),
+        ("any", Brew::Any),
+        ("favor", Brew::Favor),
+        ("druid", Brew::Only(CardKind::Druid)),
+        ("necromancer", Brew::Only(CardKind::Necromancer)),
+    ] {
+        if one.as_deref().is_none_or(|o| o == name) {
+            bot_table(Style::Sensible, Skill { brew, ..FULL }, n);
+        }
+    }
 }
 
 fn play_stage(stage: usize, deck: &[Card], seed: u64) -> (Option<Outcome>, f32, i32, f32, usize) {

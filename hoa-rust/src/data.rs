@@ -57,6 +57,10 @@ pub enum CardKind {
     Hunter,
     Barbarian,
     FireMage,
+    // REMAKE CHANGE 26: a new base hero and its two evolutions.
+    Alchemist,
+    Druid,
+    Necromancer,
 }
 
 impl CardKind {
@@ -74,13 +78,16 @@ impl CardKind {
             CardKind::Hunter => "Hunter",
             CardKind::Barbarian => "Barbarian",
             CardKind::FireMage => "Fire Mage",
+            CardKind::Alchemist => "Alchemist",
+            CardKind::Druid => "Druid",
+            CardKind::Necromancer => "Necromancer",
         }
     }
 
     pub fn base_cost(self) -> i32 {
         match self {
-            CardKind::Archer | CardKind::Warrior | CardKind::Mage | CardKind::Cleric => 50,
-            CardKind::Hunter | CardKind::Barbarian | CardKind::FireMage => EVOLVE_ARCANA,
+            CardKind::Archer | CardKind::Warrior | CardKind::Mage | CardKind::Cleric | CardKind::Alchemist => 50,
+            CardKind::Hunter | CardKind::Barbarian | CardKind::FireMage | CardKind::Druid | CardKind::Necromancer => EVOLVE_ARCANA,
             // Costs 1 "sphere" in the file, paid from a legacy counter, not from
             // Arcana: it's free, but you need at least 1 Arcana to pick it.
             CardKind::Thunder => 0,
@@ -95,7 +102,7 @@ impl CardKind {
 
     /// Hero cards that attack.
     pub fn is_fighter(self) -> bool {
-        self.evolution().is_some()
+        !self.evolutions().is_empty()
     }
 
     /// Cards that turn a hero in the field into a stronger class.
@@ -108,12 +115,13 @@ impl CardKind {
     }
 
     /// What this hero can turn into.
-    pub fn evolution(self) -> Option<CardKind> {
+    pub fn evolutions(self) -> &'static [CardKind] {
         match self {
-            CardKind::Archer => Some(CardKind::Hunter),
-            CardKind::Warrior => Some(CardKind::Barbarian),
-            CardKind::Mage => Some(CardKind::FireMage),
-            _ => None,
+            CardKind::Archer => &[CardKind::Hunter],
+            CardKind::Warrior => &[CardKind::Barbarian],
+            CardKind::Mage => &[CardKind::FireMage],
+            CardKind::Alchemist => &[CardKind::Druid, CardKind::Necromancer],
+            _ => &[],
         }
     }
 
@@ -123,6 +131,7 @@ impl CardKind {
             CardKind::Hunter => CardKind::Archer,
             CardKind::Barbarian => CardKind::Warrior,
             CardKind::FireMage => CardKind::Mage,
+            CardKind::Druid | CardKind::Necromancer => CardKind::Alchemist,
             k => k,
         }
     }
@@ -141,6 +150,9 @@ impl CardKind {
             CardKind::Hunter => "Play on an Archer: two arrows, 40% crit x1.5",
             CardKind::Barbarian => "Play on a Warrior: heavy blows, 25% stun",
             CardKind::FireMage => "Play on a Mage: far fire that splashes",
+            CardKind::Alchemist => "Flasks leave puddles. Spells mix in",
+            CardKind::Druid => "Play on an Alchemist: roots and thorn trees",
+            CardKind::Necromancer => "Play on an Alchemist: the dead fight for you",
         }
     }
 }
@@ -176,6 +188,10 @@ pub fn base_hero(kind: CardKind) -> HeroStats {
         CardKind::Hunter => HeroStats { hp: 85.0, dmg: 8.0, delay: 0.9, range: 225.0, regen: 0.0, hit_frame: 12.0 },
         CardKind::Barbarian => HeroStats { hp: 140.0, dmg: 25.0, delay: 0.7, range: 100.0, regen: 1.0, hit_frame: 12.0 },
         CardKind::FireMage => HeroStats { hp: 70.0, dmg: 24.0, delay: 1.6, range: 200.0, regen: 0.0, hit_frame: 20.0 },
+        // REMAKE CHANGE 26, START values. The Alchemist's damage is the splash; see alchemy.rs.
+        CardKind::Alchemist => HeroStats { hp: 60.0, dmg: 4.0, delay: 2.2, range: 130.0, regen: 0.0, hit_frame: 20.0 },
+        CardKind::Druid => HeroStats { hp: 110.0, dmg: 10.0, delay: 1.8, range: 150.0, regen: 0.0, hit_frame: 20.0 },
+        CardKind::Necromancer => HeroStats { hp: 90.0, dmg: 20.0, delay: 1.5, range: 130.0, regen: 0.0, hit_frame: 16.0 },
         CardKind::Cleric => HeroStats { hp: 60.0, dmg: 0.0, delay: 5.0, range: 0.0, regen: 0.0, hit_frame: 0.0 },
         _ => HeroStats { hp: 0.0, dmg: 0.0, delay: 1.0, range: 0.0, regen: 0.0, hit_frame: 0.0 },
     }
@@ -214,6 +230,9 @@ pub fn level_gain(kind: CardKind) -> Option<LevelGain> {
         CardKind::Hunter => g(0.0, 1.0675, 1.135, 0.9325, 0.0, 1.1),
         CardKind::Barbarian => g(0.0, 1.135, 1.0, 0.865, 0.5, 1.0),
         CardKind::FireMage => g(0.0, 1.135, 1.0675, 0.9325, 0.0, 1.0),
+        CardKind::Alchemist => g(1.0, 1.0, 1.0, 0.9325, 0.0, 1.0),
+        CardKind::Druid => g(2.0, 1.0, 1.0675, 1.0, 0.0, 1.0),
+        CardKind::Necromancer => g(0.0, 1.135, 1.0, 1.0, 0.0, 1.0),
         _ => None,
     }
 }

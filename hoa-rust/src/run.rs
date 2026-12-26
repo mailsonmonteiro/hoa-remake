@@ -358,7 +358,7 @@ impl Run {
         self.rng.shuffle(&mut spots);
         spots.sort_by_key(|&i| std::cmp::Reverse(came_from[i]));
         let mut npcs: Vec<Npc> = Npc::STOPS.to_vec();
-        if !self.deck.iter().any(|c| c.kind.evolution().is_some()) {
+        if !self.deck.iter().any(|c| c.kind.is_fighter()) {
             npcs.retain(|n| *n != Npc::Centaur);
         }
         if !self.deck.iter().any(|c| c.kind.is_spell()) {
@@ -469,7 +469,14 @@ impl Run {
         let last = self.last_stage();
         let mut visit = Visit { npc, seen: false, wares: Vec::new(), pacts: Vec::new() };
         match npc {
-            Npc::Trainer => visit.wares = TRAINER_CARDS.iter().map(|&k| Some(Ware::Card(k))).collect(),
+            Npc::Trainer => {
+                // Shown in their usual order, one or more left out by chance.
+                let mut v: Vec<usize> = (0..TRAINER_CARDS.len()).collect();
+                self.rng.shuffle(&mut v);
+                v.truncate(TRAINER_SHOWS);
+                v.sort();
+                visit.wares = v.into_iter().map(|i| Some(Ware::Card(TRAINER_CARDS[i]))).collect();
+            }
             Npc::Mage => {
                 let mut v = MAGE_CARDS.to_vec();
                 self.rng.shuffle(&mut v);
@@ -495,7 +502,13 @@ impl Run {
                     })
                     .collect();
             }
-            Npc::Centaur => visit.wares = CENTAUR_CARDS.iter().map(|&k| Some(Ware::Card(k))).collect(),
+            Npc::Centaur => {
+                let mut v = CENTAUR_CARDS.to_vec();
+                self.rng.shuffle(&mut v);
+                let fits = |k: &CardKind| self.deck.iter().any(|c| c.kind == k.base_form());
+                v.sort_by_key(|k| !fits(k));
+                visit.wares = v.into_iter().take(CENTAUR_SHOWS).map(|k| Some(Ware::Card(k))).collect();
+            }
             Npc::OldLady | Npc::Maiden => {}
         }
         visit

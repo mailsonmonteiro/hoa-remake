@@ -163,6 +163,13 @@ remake_changes:
         - {id: the_spiral, name: The Spiral, boss: ElderBeholder, entrances: 5, bot_wins_percent: 72.1, lost_percent: 13.4}
         - {id: twin_rivers, name: Twin Rivers, boss: ElderBeholder, entrances: 5, bot_wins_percent: 56.6, lost_percent: 32.0}
         - {id: the_gaze, name: The Gaze, boss: ElderBeholder, entrances: 6, bot_wins_percent: 59.4, lost_percent: 28.7}
+    - id: 26
+      date: 2026-12-26
+      name: The Alchemist, the Druid and the Necromancer
+      where: progression.alchemist_line, progression.characters, progression.prizes.cards, combat.in_stage_upgrade_button.remake.gains_per_level
+      original: "drawn but never coded"
+      remake: "a fifth base card and its two evolutions. A hero can have more than one evolution; the card you play decides. The Trainer shows 4 of his 5 cards and Chiron 3 of his 5, first those that fit the heroes in the deck."
+      code: hoa-rust src/alchemy.rs, src/data.rs, src/progression.rs, src/run.rs
   choices_where_the_original_was_unclear:
     # Made by the remake before the change log started; values are what the build uses.
     - {id: stage_8, where: run_structure.stages, value: "stage 8 added, wave_tiers [22, 28, 34, 40, 46]; scored on crystals (run length: see change 5)"}
@@ -197,7 +204,7 @@ progression:  # REMAKE, all of it (changes 5 to 10).
     pick: 1
     of: 3
     chance_percent: {card: 45, rune: 35, artifact: 20}  # START
-    cards: [Archer, Warrior, Mage, Cleric, Thunder, Endurance, Curse]  # the old shop's cards plus Cleric
+    cards: [Archer, Warrior, Mage, Cleric, Alchemist, Thunder, Endurance, Curse]  # the old shop's cards plus Cleric and Alchemist
     great_rune_percent: {stages_1_to_4: 25, stages_5_to_8: 50, after_a_boss: 100}  # START: chance a rune is a Rune II
     can_skip: true  # taking nothing pays nothing
   artifacts:  # START: every effect and price. Each can be owned once and lasts the run.
@@ -239,20 +246,47 @@ progression:  # REMAKE, all of it (changes 5 to 10).
     tier_shift_per_box: 2  # START: each box rolls its own waves, up to this many wave tiers lower or higher, all different
     centaur_wait: 2  # START: after this many stops in a row without him, the centaur is in one of the boxes
   characters:
-    trainer: {Archer: 120, Warrior: 120, Mage: 120, Cleric: 80}  # original prices; START: Cleric
+    trainer: {shows: 4, Archer: 120, Warrior: 120, Mage: 120, Alchemist: 120, Cleric: 80}  # original prices; START: Cleric, Alchemist, how many he shows (change 26)
     mage: {shows: 3, Thunder: 120, Cure: 40, Endurance: 40, Curse: 40, Eagle Eyes: 30}  # original prices; START: Cure, Eagle Eyes
     centaur:
-      sells: "one card of each evolution per visit"  # REMAKE change 14
+      sells: "evolution cards, no two alike; first those that fit the heroes in the deck"  # REMAKE changes 14 and 26
+      shows: 3  # START, change 26
       price: 120  # START, change 14: crystals per card (200 when it changed a deck card for good)
       play_cost_arcana: 10  # START, change 14. The test bot wins 41% at 10, 23% at 20, 6% at 50 (45% before change 14)
-      play_rule: "on an Archer, Warrior or Mage in the field; the card then goes until the next stage. With no matching hero it stays in the hand. Never in the opening hand."
+      play_rule: "on a hero of the class it comes from, in the field; the card then goes until the next stage. With no matching hero it stays in the hand. Never in the opening hand."
       carries_over: "runes, artifacts, weapon spells and battle levels, counted with the new class's own gains; health, damage, range and damage per second never end up lower than before. It heals fully and strikes at once."
       evolutions:  # damage, delay, range are the original's unused heroes. START: hp, Barbarian regen, splash reach.
         - {from: Archer, to: Hunter, code: Hunter, hp: 85, damage: 8, delay_s: 0.9, range: 225, regen: 0, arrows: 2, crit_chance: 0.4, crit_x: 1.5}
         - {from: Warrior, to: Barbarian, code: Barbarian, hp: 140, damage: 25, delay_s: 0.7, range: 100, regen: 1, stun_chance: 0.25, stun_reach_px: 300, stun_s: 1.5}
         - {from: Mage, to: Fire Mage, code: FireMage, hp: 70, damage: 24, delay_s: 1.6, range: 200, regen: 0, splash_share: 0.25, splash_reach_px: 60}
+        - {from: Alchemist, to: Druid, code: Druid, hp: 110, damage: 10, delay_s: 1.8, range: 150, regen: 0}  # START, change 26
+        - {from: Alchemist, to: Necromancer, code: Necromancer, hp: 90, damage: 20, delay_s: 1.5, range: 130, regen: 0}  # START, change 26
     dealer: {shows: 3, sells: "artifacts not owned yet"}  # name still to pick
     old_lady: {price: 30, rises_by: 20}  # START: per spell removed in the run
+  alchemist_line:  # REMAKE change 26. START: every number.
+    Alchemist: {code: Alchemist, arcana: 50, hp: 60, damage: 4, delay_s: 2.2, range: 130, regen: 0}
+    flask:
+      rule: "flies to the monster it was thrown at. Damage to every monster in reach where it lands, then a puddle that hurts whoever stands in it. Puddles add up. Reach is an ellipse, like ranges."
+      px_per_s: 300
+      puddle: {damage_per_s: 4, lasts_s: 4, reach_px: 40}
+      puddle_gets_of_extra_damage: 0.25  # runes, artifacts and levels: all of it on the splash, a quarter a second in the puddle
+    spell_mix:
+      rule: "each spell card you play also goes into the next flasks of every Alchemist in the field. A new spell replaces the last."
+      flasks: 3
+      Thunder: {stun_s: 0.6}  # half on a boss
+      Cure: {heals_per_s: 8}  # your units standing in the puddle
+      Endurance: {shield_hp: 15}  # your units where it lands
+      Curse: {stacks: 1}
+      Eagle Eyes: {reach_x: 1.4}
+    druid:
+      root_s: 1.2  # a hit monster can't walk, but can still hit. Half on a boss
+      thorn_tree: {hp: 90, every_s: 10, at_most: 2}  # stands toward the nearest monster in range; monsters go for it
+      refill: {reach_px: 40, arcana_every_5_s: 2, most_per_stage: 40}  # never above the well's size
+    necromancer:
+      skeleton: {hp: 50, damage_per_s: 6, reach_px: 40, lasts_s: 15, at_most: 3}  # where a monster (not a boss) dies in range
+      skeleton_hp_per_level: 10
+    allies_rule: "trees and skeletons stand still, hold no card and can't be levelled, sacrificed or given a spell. A hero can be placed over one."
+    bot_check: "Test bot, 2,000 runs each on the 15 stages: 64.5% won without the line, 60.8% taking it like any other hero, 68.2% favoring it, 67.0% with Druids only, 58.9% with Necromancers only."
   witch:
     offers: 3
     takes: 1
@@ -993,6 +1027,9 @@ combat:
         Hunter: {dmg_add: 0, dmg_x: 1.0675, range_x: 1.135, delay_x: 0.9325, stun_add_s: 0, crit_x: 1.1}
         Barbarian: {dmg_add: 0, dmg_x: 1.135, range_x: 1, delay_x: 0.865, stun_add_s: 0.5, crit_x: 1}
         FireMage: {dmg_add: 0, dmg_x: 1.135, range_x: 1.0675, delay_x: 0.9325, stun_add_s: 0, crit_x: 1}
+        Alchemist: {dmg_add: 1, dmg_x: 1, range_x: 1, delay_x: 0.9325, stun_add_s: 0, crit_x: 1}  # START, change 26, and the next two
+        Druid: {dmg_add: 2, dmg_x: 1, range_x: 1.0675, delay_x: 1, stun_add_s: 0, crit_x: 1}
+        Necromancer: {dmg_add: 0, dmg_x: 1.135, range_x: 1, delay_x: 1, stun_add_s: 0, crit_x: 1}
       sacrifice: "still pays the same at any level"
       lasts: "until that hero falls or the stage ends"
     source: "Controle das Torres [UpGrade/Sacrifice]"

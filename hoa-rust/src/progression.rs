@@ -296,16 +296,22 @@ impl Npc {
 /// Archer, Warrior, Mage and Thunder for 120, Endurance and Curse for 40.
 pub fn card_price(k: CardKind) -> i32 {
     match k {
-        CardKind::Archer | CardKind::Warrior | CardKind::Mage | CardKind::Thunder => 120,
+        CardKind::Archer | CardKind::Warrior | CardKind::Mage | CardKind::Alchemist | CardKind::Thunder => 120,
         CardKind::Cleric => 80,
         CardKind::Endurance | CardKind::Curse | CardKind::Cure => 40,
         CardKind::EagleEyes => 30,
-        CardKind::Hunter | CardKind::Barbarian | CardKind::FireMage => EVOLVE_PRICE,
+        CardKind::Hunter | CardKind::Barbarian | CardKind::FireMage | CardKind::Druid | CardKind::Necromancer => EVOLVE_PRICE,
     }
 }
 
-pub const TRAINER_CARDS: [CardKind; 4] = [CardKind::Archer, CardKind::Warrior, CardKind::Mage, CardKind::Cleric];
-pub const CENTAUR_CARDS: [CardKind; 3] = [CardKind::Hunter, CardKind::Barbarian, CardKind::FireMage];
+pub const TRAINER_CARDS: [CardKind; 5] =
+    [CardKind::Archer, CardKind::Warrior, CardKind::Mage, CardKind::Alchemist, CardKind::Cleric];
+/// REMAKE CHANGE 26: how many of them he shows per visit (START).
+pub const TRAINER_SHOWS: usize = 4;
+pub const CENTAUR_CARDS: [CardKind; 5] =
+    [CardKind::Hunter, CardKind::Barbarian, CardKind::FireMage, CardKind::Druid, CardKind::Necromancer];
+/// REMAKE CHANGE 26: Chiron shows this many, those that fit your deck first (START).
+pub const CENTAUR_SHOWS: usize = 3;
 pub const MAGE_CARDS: [CardKind; 5] =
     [CardKind::Thunder, CardKind::Cure, CardKind::Endurance, CardKind::Curse, CardKind::EagleEyes];
 
@@ -328,10 +334,11 @@ impl Prize {
     }
 }
 
-const PRIZE_CARDS: [CardKind; 7] = [
+const PRIZE_CARDS: [CardKind; 8] = [
     CardKind::Archer,
     CardKind::Warrior,
     CardKind::Mage,
+    CardKind::Alchemist,
     CardKind::Cleric,
     CardKind::Thunder,
     CardKind::Endurance,

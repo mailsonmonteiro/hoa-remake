@@ -4,6 +4,7 @@
 //! taxonomy with the remake's changes marked REMAKE).
 
 use crate::audio::{Sfx, play, play_at};
+use crate::alchemy::Alchemy;
 use crate::data::*;
 use crate::map::*;
 use crate::stages::{MAX_SPAWNS, StageMap};
@@ -15,6 +16,15 @@ use macroquad::prelude::{Vec2, vec2};
 pub enum UnitKind {
     Summoner,
     Hero(CardKind),
+    /// REMAKE CHANGE 26: a thorn tree or a skeleton. It has no card, and can't
+    /// be levelled, sacrificed or given a spell.
+    Ally(AllyKind),
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum AllyKind {
+    Tree,
+    Skeleton,
 }
 
 #[derive(Clone, Debug)]
@@ -55,6 +65,13 @@ pub struct Unit {
     /// A Hunter's critical multiplier and a Barbarian's stun, which levels raise.
     pub crit_x: f32,
     pub stun_s: f32,
+    /// Damage an Endurance flask's shield still takes for it (change 26).
+    pub guard: f32,
+    /// Trees and skeletons: seconds left, and whose they are.
+    pub life: f32,
+    pub owner: u32,
+    /// Druid: seconds to its next tree. Skeleton: to its next blow.
+    pub ally_timer: f32,
 }
 
 impl Unit {
@@ -62,6 +79,7 @@ impl Unit {
         match self.kind {
             UnitKind::Summoner => 15.0,
             UnitKind::Hero(_) => 12.0,
+            UnitKind::Ally(_) => 9.0,
         }
     }
     pub fn is_summoner(&self) -> bool {
@@ -70,6 +88,9 @@ impl Unit {
     /// True once the unit has landed at least one attack (for drawing only).
     pub fn has_attacked(&self) -> bool {
         self.hit_done
+    }
+    pub fn is_ally(&self) -> bool {
+        matches!(self.kind, UnitKind::Ally(_))
     }
     pub fn is_worker(&self) -> bool {
         self.kind == UnitKind::Hero(CardKind::Cleric)
@@ -82,9 +103,11 @@ impl Unit {
     /// Runes, artifacts, weapon spells and battle levels all count for the new
     /// class, and it never ends up with less health, damage, range or damage
     /// per second than it had.
-    pub fn evolve(&mut self) -> bool {
+    pub fn evolve(&mut self, to: CardKind) -> bool {
         let UnitKind::Hero(from) = self.kind else { return false };
-        let Some(to) = from.evolution() else { return false };
+        if !from.evolutions().contains(&to) {
+            return false;
+        }
         let old = self.clone();
         let mut card = self.card.clone().unwrap_or(Card::new(from));
         card.kind = to;
@@ -116,7 +139,7 @@ impl Unit {
     }
     /// Arcana for the next battle level, or None at the last one.
     pub fn upgrade_price(&self) -> Option<i32> {
-        (self.level < UPGRADE_MAX).then(|| UPGRADE_PRICE * (self.level as i32 + 1))
+        (self.level < UPGRADE_MAX && !self.is_ally()).then(|| UPGRADE_PRICE * (self.level as i32 + 1))
     }
     /// One battle level: more health, a full heal, and the class's own gains.
     pub fn level_up(&mut self) {
@@ -155,6 +178,8 @@ pub struct Enemy {
     pub attacking: bool,
     /// Seconds left of a Barbarian's stun.
     pub stun: f32,
+    /// Seconds a Druid's roots still hold it: it can hit but not walk.
+    pub root: f32,
     /// Share of damage an Elder Beholder nearby takes off.
     pub shield: f32,
     /// Boss skills: quarters of health lost (Slime King), heal timer (Skull Lord).
@@ -179,6 +204,7 @@ impl Enemy {
             phase,
             attacking: false,
             stun: 0.0,
+            root: 0.0,
             shield: 0.0,
             quarters: 0,
             skill_cd: SKULL_HEAL.2,
@@ -238,6 +264,11 @@ pub enum EffectKind {
     Gaze(Vec2),
     /// Skull Lord's heal.
     Mend,
+    /// Change 26: a flask breaking, roots, a tree growing, a skeleton rising.
+    Shatter(Option<CardKind>),
+    Roots,
+    Grow,
+    Rise,
 }
 
 #[derive(Clone, Debug)]
@@ -276,6 +307,7 @@ pub struct Battle {
     pub enemies: Vec<Enemy>,
     pub projectiles: Vec<Projectile>,
     pub effects: Vec<Effect>,
+    pub alchemy: Alchemy,
     pub rings: Vec<Ring>,
     pub arcana: i32,
     pub hand: Vec<Card>,
@@ -353,6 +385,7 @@ impl Battle {
             enemies: Vec::new(),
             projectiles: Vec::new(),
             effects: Vec::new(),
+            alchemy: Alchemy::default(),
             rings,
             arcana: mods.start_arcana,
             hand,
@@ -428,9 +461,22 @@ impl Battle {
             level: 0,
             crit_x: HUNTER_CRIT.1,
             stun_s: BARBARIAN_STUN.2,
+            guard: 0.0,
+            life: f32::INFINITY,
+            owner: 0,
+            ally_timer: 0.0,
         });
         let field = self.grid.flow_field(pos);
         self.flows.push((id, field));
+    }
+
+    pub fn add_ally(&mut self, kind: AllyKind, pos: Vec2, hp: f32, life: f32, owner: u32) {
+        let s = HeroStats { hp, dmg: 0.0, delay: 1.0, range: 0.0, regen: 0.0, hit_frame: 0.0 };
+        self.add_unit(UnitKind::Ally(kind), pos, s, None);
+        if let Some(u) = self.units.last_mut() {
+            u.life = life;
+            u.owner = owner;
+        }
     }
 
     pub fn summoner(&self) -> Option<&Unit> {
@@ -456,7 +502,7 @@ impl Battle {
 
     pub fn ring_occupied(&self, i: usize) -> bool {
         let p = self.rings[i].pos;
-        self.units.iter().any(|u| u.ring == Some(i) || persp_gap(u.pos, p) < MIN_UNIT_GAP)
+        self.units.iter().any(|u| u.ring == Some(i) || (!u.is_ally() && persp_gap(u.pos, p) < MIN_UNIT_GAP))
     }
 
     pub fn fx(&mut self, kind: EffectKind, pos: Vec2, dur: f32) {
@@ -494,7 +540,7 @@ impl Battle {
         if self.obstacles.iter().any(|o| o.contains(pos)) {
             return Err("Can't place there");
         }
-        if self.units.iter().any(|u| persp_gap(u.pos, pos) < MIN_UNIT_GAP) {
+        if self.units.iter().any(|u| !u.is_ally() && persp_gap(u.pos, pos) < MIN_UNIT_GAP) {
             return Err("Too close to another unit");
         }
         Ok(pos)
@@ -504,7 +550,7 @@ impl Battle {
     pub fn spell_target(&self, pos: Vec2) -> Option<usize> {
         let mut best = None;
         let mut bd = 26.0;
-        for (i, u) in self.units.iter().enumerate() {
+        for (i, u) in self.units.iter().enumerate().filter(|(_, u)| !u.is_ally()) {
             let d = u.pos.distance(pos);
             if d < bd {
                 bd = d;
@@ -586,12 +632,12 @@ impl Battle {
                 let Some(ui) = self.evolve_target(k, pos) else {
                     let base = k.base_form();
                     return Err(if self.evolvable(k).next().is_some() {
-                        format!("Play it on {} {}", if base == CardKind::Archer { "an" } else { "a" }, base.name())
+                        format!("Play it on {} {}", if matches!(base, CardKind::Archer | CardKind::Alchemist) { "an" } else { "a" }, base.name())
                     } else {
                         format!("No {} in the field. The card stays in your hand.", base.name())
                     });
                 };
-                self.units[ui].evolve();
+                self.units[ui].evolve(k);
                 let p = self.units[ui].pos;
                 self.fx(EffectKind::Summon, p, 0.5);
                 self.fx(EffectKind::Buff(k), p, 0.7);
@@ -656,6 +702,9 @@ impl Battle {
                 self.hand.remove(idx);
             }
         }
+        if card.kind.is_spell() {
+            self.mix_spell(card.kind);
+        }
         self.arcana -= cost;
         self.arcana_spent += cost;
         Ok(())
@@ -686,7 +735,7 @@ impl Battle {
         self.units
             .iter()
             .enumerate()
-            .filter(|(_, u)| !u.is_summoner() && u.pos.distance(pos) <= u.radius() + 6.0)
+            .filter(|(_, u)| !u.is_summoner() && !u.is_ally() && u.pos.distance(pos) <= u.radius() + 6.0)
             .min_by(|a, b| a.1.pos.distance(pos).total_cmp(&b.1.pos.distance(pos)))
             .map(|(i, _)| i)
     }
@@ -722,7 +771,7 @@ impl Battle {
 
     /// Sacrifice a hero (not the Summoner) for +50 Arcana.
     pub fn sacrifice(&mut self, unit_idx: usize) {
-        if unit_idx >= self.units.len() || self.units[unit_idx].is_summoner() {
+        if unit_idx >= self.units.len() || self.units[unit_idx].is_summoner() || self.units[unit_idx].is_ally() {
             return;
         }
         let u = self.units.remove(unit_idx);
@@ -761,6 +810,7 @@ impl Battle {
         self.update_enemies(dt);
         self.boss_skills(dt);
         self.update_projectiles(dt);
+        self.update_alchemy(dt);
         self.cleanup();
         self.tick_effects(dt);
 
@@ -881,7 +931,7 @@ impl Battle {
     }
 
     fn update_units(&mut self, dt: f32) {
-        let Battle { units, enemies, projectiles, effects, rings, arcana, rng, mods, .. } = self;
+        let Battle { units, enemies, projectiles, effects, rings, arcana, rng, mods, alchemy, .. } = self;
         for u in units.iter_mut() {
             u.flash = (u.flash - dt).max(0.0);
 
@@ -995,6 +1045,17 @@ impl Battle {
                                 stomp = rng.chance(BARBARIAN_STUN.0);
                                 effects.push(Effect { kind: EffectKind::Puff(16.0), pos: e.pos, t: 0.0, dur: 0.3 });
                             }
+                            UnitKind::Hero(CardKind::Alchemist) => {
+                                play_at(Sfx::FlaskThrow, u.pos);
+                                alchemy.throw(u, e);
+                            }
+                            UnitKind::Hero(CardKind::Druid) => {
+                                hit_enemy(e, dmg);
+                                e.root = e.root.max(crate::alchemy::ROOT * if e.kind.is_boss() { BOSS_STUN } else { 1.0 });
+                                curse_at = Some(e.pos);
+                                play_at(Sfx::Roots, e.pos);
+                                effects.push(Effect { kind: EffectKind::Roots, pos: e.pos, t: 0.0, dur: 0.5 });
+                            }
                             UnitKind::Hero(CardKind::Mage) => {
                                 hit_enemy(e, dmg);
                                 play_at(Sfx::MageCast, e.pos);
@@ -1075,6 +1136,7 @@ impl Battle {
                 e.cooldown -= dt;
             }
             e.flash = (e.flash - dt).max(0.0);
+            e.root = (e.root - dt).max(0.0);
             if e.stun > 0.0 {
                 e.stun -= dt;
                 continue;
@@ -1107,7 +1169,9 @@ impl Battle {
                 e.attacking = true;
                 if e.cooldown <= 0.0 {
                     e.cooldown = ENEMY_ATTACK_DELAY;
-                    t.hp -= s.dmg;
+                    let kept = t.guard.min(s.dmg);
+                    t.guard -= kept;
+                    t.hp -= s.dmg - kept;
                     t.flash = 0.15;
                     play_at(if e.kind.is_boss() { Sfx::BossAttack } else { Sfx::SlimeHit }, t.pos);
                     if e.kind == EnemyKind::ElderBeholder {
@@ -1120,6 +1184,9 @@ impl Battle {
                 continue;
             }
             e.attacking = false;
+            if e.root > 0.0 {
+                continue;
+            }
 
             // Walk down the target's path field; go straight once close.
             let tpos = t.pos;
@@ -1216,14 +1283,18 @@ impl Battle {
         projectiles.retain(|p| !p.done);
     }
 
-    fn cleanup(&mut self) {
+    pub(crate) fn cleanup(&mut self) {
         let mut gained = 0;
         let mut puffs = Vec::new();
+        let mut bones = Vec::new();
         self.enemies.retain(|e| {
             if e.hp <= 0.0 {
                 gained += e.kind.stats().reward;
                 puffs.push((e.pos, e.radius()));
                 play_at(if e.kind.is_boss() { Sfx::BossDeath } else { Sfx::SlimeDeath }, e.pos);
+                if !e.kind.is_boss() {
+                    bones.push(e.pos);
+                }
                 false
             } else {
                 true
@@ -1233,6 +1304,9 @@ impl Battle {
         self.arcana += gained;
         for (p, r) in puffs {
             self.fx(EffectKind::Puff(r), p, 0.4);
+        }
+        for p in bones {
+            self.raise_dead(p);
         }
         if self.second_life {
             if let Some(u) = self.units.iter_mut().find(|u| u.is_summoner() && u.hp <= 0.0) {
@@ -1251,16 +1325,18 @@ impl Battle {
         let mut dead = Vec::new();
         self.units.retain(|u| {
             if u.hp <= 0.0 {
-                dead.push((u.id, u.pos));
+                dead.push((u.id, u.pos, u.is_ally()));
                 false
             } else {
                 true
             }
         });
-        for (id, p) in dead {
+        for (id, p, ally) in dead {
             self.flows.retain(|(i, _)| *i != id);
             self.fx(EffectKind::Puff(14.0), p, 0.5);
-            play_at(Sfx::HeroLost, p);
+            if !ally {
+                play_at(Sfx::HeroLost, p);
+            }
         }
     }
 }

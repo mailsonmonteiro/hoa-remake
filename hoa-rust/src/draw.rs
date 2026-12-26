@@ -131,7 +131,8 @@ pub fn unit_color(kind: UnitKind) -> Color {
         UnitKind::Hero(CardKind::Hunter) => Color::new(0.62, 0.50, 0.28, 1.0),
         UnitKind::Hero(CardKind::Barbarian) => Color::new(0.90, 0.42, 0.34, 1.0),
         UnitKind::Hero(CardKind::FireMage) => Color::new(0.98, 0.52, 0.22, 1.0),
-        UnitKind::Hero(_) => Color::new(0.96, 0.95, 0.90, 1.0),
+        UnitKind::Hero(k) => crate::alchemy_art::body(k).unwrap_or(Color::new(0.96, 0.95, 0.90, 1.0)),
+        UnitKind::Ally(_) => Color::new(0.93, 0.90, 0.80, 1.0),
     }
 }
 
@@ -201,6 +202,7 @@ pub fn draw_hero_shape(kind: UnitKind, pos: Vec2, r: f32, facing: Vec2, flash: f
                 draw_circle(p.x, p.y, r * 0.32, WHITE);
             }
         }
+        UnitKind::Hero(k) => crate::alchemy_art::wear(k, pos, r),
         _ => {}
     }
 }
@@ -233,6 +235,9 @@ fn star_in(c: Vec2, r: f32, color: Color) {
 /// `target`: where the unit's living target stands. `drawing`: it stands on
 /// a well that still has Arcana. Both only pick the animation and facing.
 pub fn draw_unit(u: &Unit, selected: bool, target: Option<Vec2>, drawing: bool, time: f32) {
+    if u.is_ally() {
+        return crate::alchemy_art::draw_ally(u, time);
+    }
     if selected && u.range > 0.0 && !u.is_worker() {
         draw_range(u.pos, u.range, 0.08, 0.5);
     }
@@ -253,6 +258,7 @@ pub fn draw_unit(u: &Unit, selected: bool, target: Option<Vec2>, drawing: bool, 
     let bar_y = if sprite { 6.0 } else { u.radius() + 7.0 };
     hp_bar(u.pos + vec2(0.0, bar_y), if u.is_summoner() { 38.0 } else { 26.0 }, u.hp / u.max_hp, col);
     level_stars(u.pos + vec2(0.0, bar_y + 11.0), u.level);
+    crate::alchemy_art::draw_guard(u);
 }
 
 pub fn enemy_color(k: EnemyKind) -> Color {
@@ -390,6 +396,7 @@ pub fn draw_enemy(e: &Enemy, target: Option<Vec2>, speed: f32) {
         pos.y += squish * r * 2.0;
         draw_monster_shape(e.kind, pos, r, squish, e.flash > 0.0);
     }
+    crate::alchemy_art::draw_rooted(e);
     if e.shield > 0.0 {
         draw_ellipse_lines(pos.x, pos.y, r * 1.35, r * 1.2, 0.0, 2.0, Color::new(0.55, 0.75, 1.0, 0.8));
     }
@@ -427,6 +434,9 @@ pub fn draw_projectile(p: &Projectile) {
 }
 
 pub fn draw_effect(e: &Effect) {
+    if crate::alchemy_art::draw_effect(e) {
+        return;
+    }
     let k = e.t / e.dur;
     let a = 1.0 - k;
     match &e.kind {
@@ -507,6 +517,8 @@ pub fn draw_effect(e: &Effect) {
         EffectKind::Summon => {
             draw_circle_lines(e.pos.x, e.pos.y, 30.0 * (1.0 - k) + 10.0, 3.0, Color::new(0.6, 0.85, 1.0, a));
         }
+        // Change 26, drawn above.
+        EffectKind::Shatter(_) | EffectKind::Roots | EffectKind::Grow | EffectKind::Rise => {}
     }
 }
 

@@ -70,6 +70,11 @@ sounds! {
     Spell            "spell"         0.50  1.22  0.05  0.10  2;
     Click            "button"        0.45  1.00  0.03  0.03  3;
     Arcana           "arcana"        0.42  1.00  0.05  0.10  3;
+    FlaskThrow       "card_discard"  0.30  1.25  0.08  0.10  2;
+    FlaskBreak       "slime_hit"     0.36  1.35  0.10  0.08  3;
+    Roots            "slam"          0.24  1.35  0.08  0.12  2;
+    TreeGrows        "spell"         0.34  0.75  0.05  0.20  2;
+    DeadRise         "curse"         0.30  0.80  0.06  0.15  2;
     LevelUp          "level_up"      0.55  1.00  0.03  0.10  2;
     Evolve           "level_up"      0.70  0.85  0.02  0.10  1;
     WaveStart        "wave_start"    0.60  1.00  0.02  2.00  1;

@@ -1,5 +1,7 @@
 //! Heroes of Arcana, Rust remake. First playable slice.
 
+mod alchemy;
+mod alchemy_art;
 mod ambient;
 mod audio;
 mod battle;
@@ -31,6 +33,8 @@ mod monsters;
 mod waves_table;
 #[cfg(test)]
 mod sim_tests;
+#[cfg(test)]
+mod alchemy_tests;
 
 use audio::{Sfx, Track, play};
 use battle::{Outcome, UnitKind};
@@ -515,6 +519,7 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
         let occupied = b.ring_occupied(i);
         draw_ring(i, r, occupied, cleric_selected && !occupied);
     }
+    alchemy_art::draw_puddles(&b.alchemy, app.time);
     let mut actors: Vec<(Vec2, f32, bool)> = Vec::new();
     let mut drawables: Vec<(f32, u8, usize)> = Vec::new();
     for (i, u) in b.units.iter().enumerate() {
@@ -541,6 +546,7 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
                     .map(|e| e.pos);
                 let drawing = u.ring.map(|r| b.rings[r].arcana > 0).unwrap_or(false);
                 draw_unit(u, app.selected_hero == Some(u.id), target, drawing, app.time);
+                alchemy_art::draw_mix(&b.alchemy, u);
             }
             1 => {
                 let e = &b.enemies[i];
@@ -553,6 +559,7 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
     for p in &b.projectiles {
         draw_projectile(p);
     }
+    alchemy_art::draw_flasks(&b.alchemy, app.time);
     for e in &b.effects {
         draw_effect(e);
     }
@@ -684,7 +691,7 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
             match on {
                 Some(ui) => {
                     let mut next = b.units[ui].clone();
-                    next.evolve();
+                    next.evolve(card.kind);
                     draw_range(next.pos, next.range, 0.08, 0.6);
                 }
                 None => draw_circle_lines(mouse.x, mouse.y, 10.0, 2.0, GILT),

@@ -127,7 +127,7 @@ for e in ch["centaur"]["evolutions"]:
     m = re.search(rf"CardKind::{e['code']} => HeroStats {{ hp: ([0-9.]+), dmg: ([0-9.]+), delay: ([0-9.]+), range: ([0-9.]+), regen: ([0-9.]+)", rs)
     for i, f in enumerate(["hp", "damage", "delay_s", "range", "regen"]):
         check(f"{e['to']} {f}", e[f], m.group(i + 1) if m else None)
-h, b, f = ch["centaur"]["evolutions"]
+h, b, f = ch["centaur"]["evolutions"][:3]
 for label, want, got in [
     ("Hunter crit", [h["crit_chance"], h["crit_x"]], tup("HUNTER_CRIT")),
     ("Barbarian stun", [b["stun_chance"], b["stun_reach_px"], b["stun_s"]], tup("BARBARIAN_STUN")),
@@ -135,6 +135,33 @@ for label, want, got in [
 ]:
     if [float(x) for x in want] != got:
         bad.append(f"{label}: yaml {want} vs build {got}")
+check("Trainer shows", ch["trainer"]["shows"], const("TRAINER_SHOWS"))
+check("Chiron shows", ch["centaur"]["shows"], const("CENTAUR_SHOWS"))
+m = re.search(r"const PRIZE_CARDS: \[CardKind; \d+\] = \[(.*?)\];", pg, re.S)
+if sorted(re.findall(r"CardKind::(\w+)", m.group(1))) != sorted(p["prizes"]["cards"]):
+    bad.append("prize cards differ")
+
+# ---- the Alchemist line (change 26)
+al = open(os.path.join(os.path.dirname(data_rs) or ".", "alchemy.rs")).read()
+a = p["alchemist_line"]
+def anum(name):
+    m = re.search(rf"pub const {name}: \(?[^=]*= \(?([^;)]*)\)?;", al)
+    return [float(x) for x in m.group(1).split(",")] if m else None
+mix, dr, ne, fk = a["spell_mix"], a["druid"], a["necromancer"], a["flask"]
+for name, want in {
+    "PUDDLE": list(fk["puddle"].values()), "PUDDLE_BONUS": [fk["puddle_gets_of_extra_damage"]], "FLASK_SPEED": [fk["px_per_s"]],
+    "MIX_FLASKS": [mix["flasks"]], "MIX_STUN": [mix["Thunder"]["stun_s"]], "MIX_HEAL": [mix["Cure"]["heals_per_s"]],
+    "MIX_GUARD": [mix["Endurance"]["shield_hp"]], "MIX_REACH": [mix["Eagle Eyes"]["reach_x"]],
+    "ROOT": [dr["root_s"]], "TREE": list(dr["thorn_tree"].values()), "REFILL": list(dr["refill"].values()),
+    "SKELETON": list(ne["skeleton"].values()), "SKELETON_HP_LEVEL": [ne["skeleton_hp_per_level"]],
+}.items():
+    if [float(x) for x in want] != anum(name):
+        bad.append(f"{name}: yaml {want} vs build {anum(name)}")
+m = re.search(r"CardKind::Alchemist => HeroStats { hp: ([0-9.]+), dmg: ([0-9.]+), delay: ([0-9.]+), range: ([0-9.]+), regen: ([0-9.]+)", rs)
+for i, f in enumerate(["hp", "damage", "delay_s", "range", "regen"]):
+    check(f"Alchemist {f}", a["Alchemist"][f], m.group(i + 1) if m else None)
+m = re.search(r"([^\n]*CardKind::Alchemist[^\n]*) => (\d+),", rs)
+check("Alchemist cost", a["Alchemist"]["arcana"], m.group(2) if m else None)
 check("removal price", ch["old_lady"]["price"], const("REMOVE_PRICE"))
 check("removal step", ch["old_lady"]["rises_by"], const("REMOVE_STEP"))
 w = p["witch"]

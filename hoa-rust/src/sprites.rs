@@ -356,8 +356,12 @@ fn keys(kind: UnitKind) -> Option<(&'static str, &'static str)> {
             CardKind::Hunter => ("hunter", "archer"),
             CardKind::Barbarian => ("barbarian", "warrior"),
             CardKind::FireMage => ("fire_mage", "mage"),
+            CardKind::Alchemist => ("alchemist", "alchemist"),
+            CardKind::Druid => ("druid", "druid"),
+            CardKind::Necromancer => ("necromancer", "necromancer"),
             _ => return None,
         },
+        UnitKind::Ally(_) => return None,
     })
 }
 
