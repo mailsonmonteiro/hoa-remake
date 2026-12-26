@@ -307,9 +307,20 @@ This file only covers the remake's changes.
   tools/import_sounds.py. Tests: src/audio.rs, src/sim_tests.rs,
   tools/test_audio.mjs.
 
+### 23. The characters on the map as drawings (2026-12-26)
+- Not in the original (changes 6 to 10 added them, drawn from shapes).
+- Remake: Chiron, the Witch, the Old lady and the Maiden have drawings in the
+  heroes' style, one Nano Banana image each. The Trainer, the Mage and the
+  Dealer will use unused drawings of the designer's and are shapes until then.
+- Everyone has the same body size and ground line in the map boxes, on the
+  tabs and on their own screen, and breathes slowly.
+- Looks only: prices, wares and pacts are unchanged.
+- Art: hoa-art/map-characters, cut to size by tools/import_npcs.py into
+  assets/npcs. Code and tests: src/npc_pics.rs, src/npc_table.rs.
+
 Changes 5 to 15: the numbers the designer didn't set are starting values, marked
 START in hoa-source/hoa_balance.yaml under `progression`. Characters
-and artifacts are drawn in code, and evolved heroes carry a gold star. Code: src/progression.rs, src/run.rs,
+and artifacts are drawn in code (characters until change 23), and evolved heroes carry a gold star. Code: src/progression.rs, src/run.rs,
 src/between.rs, src/npc_art.rs, src/battle.rs. Tests: src/sim_tests.rs.
 
 ## Choices made where the original was unclear or incomplete

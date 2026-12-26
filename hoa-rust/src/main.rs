@@ -8,6 +8,8 @@ mod data;
 mod draw;
 mod map;
 mod npc_art;
+mod npc_pics;
+mod npc_table;
 mod progression;
 mod rng;
 mod run;

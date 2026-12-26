@@ -1,5 +1,5 @@
 //! Portraits of the characters and artifact icons, drawn from shapes in the
-//! same round style until painted ones exist.
+//! same round style. A character with a picture (src/npc_pics.rs) uses that.
 
 use crate::draw::*;
 use crate::progression::{Artifact, Npc, PactReward, SummonerPath};
@@ -45,6 +45,9 @@ fn shade(p: Vec2, r: f32) {
 }
 
 pub fn draw_npc(n: Npc, p: Vec2, r: f32) {
+    if crate::npc_pics::draw(n, p, r) {
+        return;
+    }
     draw_ellipse(p.x, p.y + r * 1.05, r * 1.1, r * 0.28, 0.0, Color::new(0.0, 0.0, 0.0, 0.25));
     let v = |x: f32, y: f32| p + vec2(x, y) * r;
     match n {
