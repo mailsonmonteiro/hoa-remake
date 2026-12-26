@@ -149,6 +149,7 @@ def main():
             f"            attack: {clip('attack')},\n"
             f"            idle: {clip('idle')},\n"
             f"            work: {clip('walk')},\n"
+            "            collect: None,\n"
             f"            fx: &[{', '.join(fx_items)}],\n"
             "        },\n"
             f"        body_height: {rs_f(body)},\n"

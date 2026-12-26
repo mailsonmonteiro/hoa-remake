@@ -36,6 +36,9 @@ pub struct Unit {
     pub target: Option<u32>,
     pub ring: Option<usize>,
     pub work_timer: f32,
+    /// Seconds since this unit last collected Arcana from its well, None until
+    /// it has. The Cleric's jump peaks when it is set (looks and sound only).
+    pub since_collect: Option<f32>,
     regen_timer: f32,
     /// Curse cards on this unit; each hit lowers the target's resistance by 0.5 per card.
     pub curse_stacks: u32,
@@ -404,6 +407,7 @@ impl Battle {
             target: None,
             ring,
             work_timer: work,
+            since_collect: None,
             regen_timer: 1.0,
             curse_stacks: 0,
             flash: 0.0,
@@ -871,12 +875,16 @@ impl Battle {
             if draws > 0 {
                 if let Some(r) = u.ring {
                     u.work_timer -= dt;
+                    u.since_collect = u.since_collect.map(|t| t + dt);
                     if u.work_timer <= 0.0 {
+                        let late = -u.work_timer;
                         u.work_timer += 5.0;
                         let take = draws.min(rings[r].arcana);
                         if take > 0 {
                             rings[r].arcana -= take;
                             *arcana += take;
+                            // The moment of collection: the Cleric is at the top of its jump.
+                            u.since_collect = Some(late);
                             effects.push(Effect {
                                 kind: EffectKind::Text(format!("+{take}")),
                                 pos: u.pos + vec2(0.0, -22.0),

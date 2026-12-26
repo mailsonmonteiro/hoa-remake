@@ -33,7 +33,10 @@ sheets.json (fields marked * are optional; the Mac session's layout, with
       "clips": {
         "attack": {"start": 0, "count": 24, "hits": [8.3, 13.3], "fps": 20},
         "idle":   {"start": 24, "count": 12},          *
-        "work":   {"start": 0, "count": 28, "hits": [17.7]}   * (the Cleric's Arcana loop)
+        "work":   {"start": 0, "count": 24},  * (the Cleric at its well, a calm loop)
+        "collect": {"start": 24, "count": 12, "hits": [5]}  * (played once per draw, the hit
+                                  on the moment the Arcana comes in; starts and ends on
+                                  work's first frame. Without it, work needs the hit.)
       }
     }
   }
@@ -41,7 +44,9 @@ sheets.json (fields marked * are optional; the Mac session's layout, with
 "start" and "count" are cell indices in reading order. "hits" are frames
 within the clip at its fps; "hits_60" may be given instead, as frames of the
 original 60 fps animation, and is converted. A hero that attacks needs an
-attack clip with a hit; the Cleric needs a work or attack clip with a hit.
+attack clip with a hit; the Cleric needs a hit in its collect, work or attack clip.
+A sheets.json for one hero may leave out "heroes" and give its fields directly
+(hoa-art/sheets-cleric): the hero is then the name of its "file".
 
 Effects drawn apart from the body (sent toward the target in 8 directions)
 go in an optional "fx" (or "effect"/"effects", a list for several, or keys
@@ -202,6 +207,8 @@ def read_entries():
     if not os.path.isfile(OUT_RS):
         return out
     for block in re.findall(r"^    SheetDef \{\n.*?^    \},\n", open(OUT_RS, encoding="utf-8").read(), re.S | re.M):
+        if "\n        collect: " not in block:  # written before the collect clip existed
+            block = block.replace("\n        fx: ", "\n        collect: None,\n        fx: ", 1)
         out[re.search(r'hero: "(\w+)"', block).group(1)] = block
     return out
 
@@ -217,6 +224,8 @@ def main():
         raise SystemExit(__doc__)
     src = os.path.abspath(sys.argv[1])
     spec = json.load(open(os.path.join(src, "sheets.json"), encoding="utf-8"))
+    if "heroes" not in spec and "clips" in spec:
+        spec = {"heroes": {os.path.splitext(spec["file"])[0]: dict(spec, anchor=spec.get("anchor") or spec["feet_anchor"])}}
     srcs = {}
     if len(sys.argv) == 3:
         fb = os.path.abspath(sys.argv[2])
@@ -269,11 +278,13 @@ def main():
                 h["anchor"] = h["feet_anchor"]
         clips = clips or {}
         attack, idle, work = clips.get("attack"), clips.get("idle"), clips.get("work")
+        collect = clips.get("collect")
         if hero == "cleric":
             if not (work or attack):
                 raise SystemExit("cleric: needs a work or attack clip")
-            if not (work or attack).get("hits") and not (work or attack).get("hits_60"):
-                raise SystemExit("cleric: its work clip needs the frame where Arcana is drawn (hits)")
+            drawn = collect or work or attack
+            if not drawn.get("hits") and not drawn.get("hits_60"):
+                raise SystemExit("cleric: its collect or work clip needs the frame where Arcana is drawn (hits)")
         else:
             if not attack or not (attack.get("hits") or attack.get("hits_60")):
                 raise SystemExit(f"{hero}: needs an attack clip with its hit frame")
@@ -350,10 +361,11 @@ def main():
             f"        attack: {clip_rs('attack', attack, columns, cell, fps, rows)},\n"
             f"        idle: {clip_rs('idle', idle, columns, cell, fps, rows)},\n"
             f"        work: {clip_rs('work', work, columns, cell, fps, rows)},\n"
+            f"        collect: {clip_rs('collect', collect, columns, cell, fps, rows)},\n"
             f"        fx: {fx_rs},\n"
             "    },\n")
         print(f"{hero}: {w}x{hgt}, {columns} columns of {cell[0]}x{cell[1]}, anchor {anchor}, "
-              f"clips {', '.join(k for k in ('attack', 'idle', 'work') if clips.get(k))}")
+              f"clips {', '.join(k for k in ('attack', 'idle', 'work', 'collect') if clips.get(k))}")
     with open(OUT_RS, "w", encoding="utf-8") as f:
         f.write(HEADER + "\n#[allow(unused_imports)]\nuse crate::sprites::{ClipDef, FxDef, SheetDef};\n\n"
                 "#[rustfmt::skip]\npub static SHEETS: &[SheetDef] = &[\n" + "".join(entries) + "];\n")

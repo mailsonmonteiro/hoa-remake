@@ -279,6 +279,16 @@ This file only covers the remake's changes.
 - Art: hoa-art/sheets-evolved. Code: src/sprites.rs, src/hero_sheets.rs
   (written by tools/import_sheets.py --add). Tests: in src/sprites.rs.
 
+### 20. The Cleric jumps when the Arcana comes in (2026-12-26)
+- Remake (change 4) played one looping hop the whole time a Cleric was on a
+  well. Now it works in a calm loop and does one small jump per draw, at the
+  top of the jump, gem flashing, on the very moment the Arcana is added.
+- On a dry well it rests and never jumps. The jump follows the battle's own
+  clock, so it stays in step when paused and at 20x speed.
+- Looks only: 5 Arcana every 5 seconds, as before.
+- `Unit::since_collect` (src/battle.rs) is set at that moment, for the sound too.
+- Art: hoa-art/sheets-cleric. Code and tests: src/sprites.rs.
+
 Changes 5 to 15: the numbers the designer didn't set are starting values, marked
 START in hoa-source/hoa_balance.yaml under `progression`. Characters
 and artifacts are drawn in code, and evolved heroes carry a gold star. Code: src/progression.rs, src/run.rs,

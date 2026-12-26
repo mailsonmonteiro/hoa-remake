@@ -12,8 +12,10 @@
 //! - follow-through: the rest of the clip, sped up when the next attack
 //!   comes sooner than the clip would end;
 //! - then idle until the next wind-up.
-//! The Cleric (and anyone with a "work" clip) loops it while drawing
-//! Arcana, timed so its hit frame lands on each draw.
+//!
+//! The Cleric works in a calm loop and jumps once per draw, at the top of the
+//! jump when the Arcana comes in (`collect_pose`, change 20). With no "collect"
+//! clip, the "work" clip loops with its hit frame on each draw.
 
 use crate::battle::{Unit, UnitKind};
 use crate::data::{CardKind, ATTACK_END_FRAME};
@@ -62,6 +64,8 @@ pub struct SheetDef {
     pub attack: Option<ClipDef>,
     pub idle: Option<ClipDef>,
     pub work: Option<ClipDef>,
+    /// Played once each time Arcana is collected, its hit frame on that moment.
+    pub collect: Option<ClipDef>,
     /// Effect layers, up to one turning and one upright per hero.
     pub fx: &'static [FxDef],
 }
@@ -71,6 +75,7 @@ pub struct SheetDef {
 pub enum Pose {
     Attack(f32),
     Work(f32),
+    Collect(f32),
     Idle(f32),
 }
 
@@ -165,6 +170,39 @@ pub fn work_frame(len: f32, hit: f32, fps: f32, time_left: f32) -> f32 {
     (hit - time_left.max(0.0) * fps).rem_euclid(len)
 }
 
+/// What a hero with a "collect" clip shows while it draws Arcana. The jump's
+/// hit frame lands when the Arcana is collected; between jumps the work loop
+/// plays a whole number of times, so it starts and ends on its first frame,
+/// where the jump does. None: the well is dry, so it rests.
+/// `time_left`: seconds to the next draw. `since`: seconds since the last one
+/// that brought Arcana. Draws closer together than the jump speed it up.
+pub fn collect_pose(work: &ClipDef, collect: &ClipDef, time_left: f32, since: Option<f32>, well_has_arcana: bool) -> Option<Pose> {
+    let (len, hit) = (clip_len(collect), first_hit(collect));
+    let time_left = time_left.max(0.0);
+    let squeeze = since.map_or(1.0, |s| ((s + time_left) * collect.fps / len).clamp(0.01, 1.0));
+    let fps = collect.fps / squeeze;
+    let (pre, post) = (hit / fps, (len - hit) / fps);
+    if let Some(s) = since.filter(|s| *s < post) {
+        return Some(Pose::Collect((hit + s * fps).min(len - 0.001)));
+    }
+    if !well_has_arcana {
+        return None;
+    }
+    if time_left < pre {
+        return Some(Pose::Collect(hit - time_left * fps));
+    }
+    let (n, to_jump) = (clip_len(work), time_left - pre);
+    Some(Pose::Work(match since {
+        Some(s) => {
+            let done = s - post;
+            let span = (done + to_jump).max(1e-3);
+            let loops = (span * work.fps / n).round().max(1.0);
+            (done / span * loops * n).rem_euclid(n)
+        }
+        None => (-to_jump * work.fps).rem_euclid(n),
+    }))
+}
+
 pub fn idle_frame(len: f32, fps: f32, time: f32) -> f32 {
     if len <= 0.0 { 0.0 } else { (time * fps).rem_euclid(len) }
 }
@@ -228,7 +266,11 @@ pub(crate) fn first_hit(c: &ClipDef) -> f32 {
 /// What a unit on the map should show right now.
 pub fn pose_for(sheet: &SheetDef, u: &Unit, target_alive: bool, drawing: bool, time: f32) -> Pose {
     let phase = time + u.id as f32 * 0.37;
-    if drawing {
+    if let (Some(w), Some(c)) = (sheet.work.as_ref(), sheet.collect.as_ref()) {
+        if let Some(p) = collect_pose(w, c, u.work_timer, u.since_collect, drawing) {
+            return p;
+        }
+    } else if drawing {
         if let Some(w) = sheet.work.as_ref().or(if u.is_worker() { sheet.attack.as_ref() } else { None }) {
             return Pose::Work(work_frame(clip_len(w), first_hit(w), w.fps, u.work_timer));
         }
@@ -412,6 +454,7 @@ fn resolve<'a>(sheet: &'a SheetDef, pose: Pose) -> Option<(&'a ClipDef, f32, f32
     match pose {
         Pose::Attack(f) => sheet.attack.as_ref().map(|c| (c, f, 1.0)),
         Pose::Work(f) => sheet.work.as_ref().or(sheet.attack.as_ref()).map(|c| (c, f, 1.0)),
+        Pose::Collect(f) => sheet.collect.as_ref().map(|c| (c, f, 1.0)),
         Pose::Idle(t) => match sheet.idle.as_ref() {
             Some(c) => Some((c, t, 1.0)),
             None => sheet.attack.as_ref().or(sheet.work.as_ref()).map(|c| (c, 0.0, 1.0 + (t * 2.4).sin() * 0.015)),
@@ -472,7 +515,7 @@ pub fn draw_unit_sprite(u: &Unit, target: Option<Vec2>, drawing: bool, time: f32
             let frames = match pose {
                 Pose::Attack(_) => fx.attack,
                 Pose::Work(_) => fx.work.or(fx.attack),
-                Pose::Idle(_) => None,
+                Pose::Collect(_) | Pose::Idle(_) => None,
             };
             let show = match pose {
                 Pose::Attack(_) if fx.until_hit => f < first_hit(clip),
@@ -652,6 +695,85 @@ mod tests {
         assert!((work_frame(len, hit, FPS, 5.0) - (hit - 100.0).rem_euclid(len)).abs() < 1e-4);
         let f = work_frame(len, hit, FPS, 0.3);
         assert!(f >= 0.0 && f < len);
+    }
+
+    fn cleric() -> &'static SheetDef {
+        SHEETS.iter().find(|s| s.hero == "cleric").unwrap()
+    }
+
+    /// Runs a real battle with a Cleric on a well holding `arcana`, and returns
+    /// (Arcana it brought in this tick, its pose) for every tick.
+    fn watch_cleric(arcana: i32, ticks: usize) -> Vec<(i32, Pose)> {
+        let plan = crate::progression::StagePlan::roll(0, 0, &mut crate::rng::Rng::new(3));
+        let mut b = crate::battle::Battle::new(&[Card::new(CardKind::Cleric)], &plan, &crate::progression::Mods::default(), 3);
+        b.arcana = 500;
+        b.hand.clear();
+        b.hand.push(Card::new(CardKind::Cleric));
+        let well = b.rings[1].pos;
+        b.play_card(0, well).unwrap();
+        b.rings[1].arcana = arcana;
+        b.start();
+        (0..ticks)
+            .map(|_| {
+                b.enemies.clear();
+                let before = b.rings[1].arcana;
+                b.update(1.0 / 60.0);
+                let u = b.units.iter().find(|u| u.is_worker()).unwrap();
+                (before - b.rings[1].arcana, pose_for(cleric(), u, false, b.rings[1].arcana > 0, 0.0))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_cleric_jumps_once_per_draw_and_peaks_as_the_arcana_comes_in() {
+        let hit = first_hit(cleric().collect.as_ref().unwrap());
+        // Three draws: two full ones and the last 3 Arcana, then a dry well.
+        let seen = watch_cleric(CLERIC_DRAW * 2 + 3, 60 * 27);
+        let (mut draws, mut jumps, mut last) = (0, 0, Pose::Idle(0.0));
+        for (took, pose) in seen {
+            if took > 0 {
+                draws += 1;
+                let Pose::Collect(f) = pose else { panic!("collected with {pose:?}") };
+                assert_eq!(f.floor(), hit, "the peak shows on the very tick the Arcana comes in");
+                assert!(matches!(last, Pose::Collect(f) if f < hit), "not before it: {last:?}");
+            }
+            if matches!(pose, Pose::Collect(_)) && !matches!(last, Pose::Collect(_)) {
+                jumps += 1;
+            }
+            last = pose;
+        }
+        assert_eq!((draws, jumps), (3, 3));
+        assert!(matches!(last, Pose::Idle(_)), "a dry well means no jump: {last:?}");
+    }
+
+    #[test]
+    fn the_cleric_never_jumps_on_a_dry_well() {
+        for (_, pose) in watch_cleric(0, 60 * 12) {
+            assert!(matches!(pose, Pose::Idle(_)), "{pose:?}");
+        }
+    }
+
+    #[test]
+    fn the_jump_joins_the_work_loop_smoothly_at_any_pace() {
+        let (w, c) = (cleric().work.as_ref().unwrap(), cleric().collect.as_ref().unwrap());
+        let (hit, dt) = (first_hit(c), 1.0 / 240.0);
+        for period in [5.0f32, 4.6, 2.5, 1.0, 0.7, 0.6, 0.3] {
+            let (mut t, mut peak, mut last) = (0.0, 0, Pose::Collect(hit));
+            while t < period - dt {
+                t += dt;
+                let p = collect_pose(w, c, period - t, Some(t), true).unwrap();
+                match (last, p) {
+                    // Off the ground and back only through the clips' shared first frame.
+                    (Pose::Collect(a), Pose::Work(b)) => assert!(a > clip_len(c) - 1.0 && b < 1.0, "{period}: {a} to {b}"),
+                    (Pose::Work(a), Pose::Collect(b)) => assert!((a < 1.0 || a > clip_len(w) - 1.0) && b < 1.0, "{period}: {a} to {b}"),
+                    (Pose::Collect(a), Pose::Collect(b)) if a < hit && b >= hit => peak += 1,
+                    _ => {}
+                }
+                last = p;
+            }
+            assert!(matches!(last, Pose::Collect(f) if f < hit && f > hit - 1.0), "{period}: {last:?}");
+            assert_eq!(peak, 0, "{period}: no jump away from a draw");
+        }
     }
 
     #[test]
