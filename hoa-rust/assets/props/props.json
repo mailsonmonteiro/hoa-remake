@@ -1,0 +1,298 @@
+{
+  "props": {
+    "apple_tree_1": {
+      "box": [
+        644,
+        28,
+        812,
+        200
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        52.2,
+        113.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "apple_tree_2": {
+      "box": [
+        872,
+        48,
+        996,
+        196
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        49.9,
+        114.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "boulder_1": {
+      "box": [
+        244,
+        276,
+        380,
+        380
+      ],
+      "draw_height": 28.0,
+      "foot": [
+        35.8,
+        54.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "boulder_large": {
+      "box": [
+        20,
+        248,
+        188,
+        384
+      ],
+      "draw_height": 28.0,
+      "foot": [
+        36.1,
+        54.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "boulder_mossy": {
+      "box": [
+        448,
+        276,
+        592,
+        380
+      ],
+      "draw_height": 28.0,
+      "foot": [
+        42.2,
+        54.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "bush": {
+      "box": [
+        680,
+        504,
+        776,
+        580
+      ],
+      "draw_height": 18.0,
+      "foot": [
+        21.6,
+        34.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "bush_berry": {
+      "box": [
+        1088,
+        500,
+        1200,
+        580
+      ],
+      "draw_height": 18.0,
+      "foot": [
+        25.3,
+        34.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "bush_wide": {
+      "box": [
+        868,
+        500,
+        1000,
+        580
+      ],
+      "draw_height": 18.0,
+      "foot": [
+        29.6,
+        34.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "cabin": {
+      "box": [
+        644,
+        644,
+        812,
+        812
+      ],
+      "draw_height": 68.0,
+      "foot": [
+        68.3,
+        134.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "flower_patch": {
+      "box": [
+        276,
+        708,
+        348,
+        780
+      ],
+      "draw_height": 11.0,
+      "foot": [
+        10.9,
+        20.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "grass_tuft": {
+      "box": [
+        484,
+        708,
+        556,
+        780
+      ],
+      "draw_height": 10.0,
+      "foot": [
+        9.9,
+        17.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "log": {
+      "box": [
+        24,
+        480,
+        184,
+        584
+      ],
+      "draw_height": 18.0,
+      "foot": [
+        11.4,
+        34.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "rock": {
+      "box": [
+        680,
+        296,
+        776,
+        376
+      ],
+      "draw_height": 20.0,
+      "foot": [
+        23.8,
+        38.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "rock_flat": {
+      "box": [
+        876,
+        312,
+        996,
+        376
+      ],
+      "draw_height": 20.0,
+      "foot": [
+        36.2,
+        37.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "rock_small": {
+      "box": [
+        1112,
+        324,
+        1176,
+        372
+      ],
+      "draw_height": 20.0,
+      "foot": [
+        25.2,
+        38.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "sign": {
+      "box": [
+        476,
+        480,
+        564,
+        580
+      ],
+      "draw_height": 32.0,
+      "foot": [
+        28.8,
+        62.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "stump": {
+      "box": [
+        248,
+        492,
+        376,
+        584
+      ],
+      "draw_height": 18.0,
+      "foot": [
+        24.3,
+        34.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "tree_round_1": {
+      "box": [
+        20,
+        20,
+        188,
+        200
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        51.5,
+        113.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "tree_round_2": {
+      "box": [
+        240,
+        28,
+        384,
+        196
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        51.8,
+        114.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "tree_round_3": {
+      "box": [
+        440,
+        28,
+        600,
+        200
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        51.8,
+        113.0
+      ],
+      "source": "prop_set_all_v1.png"
+    },
+    "tree_young": {
+      "box": [
+        1088,
+        60,
+        1200,
+        196
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        47.2,
+        113.0
+      ],
+      "source": "prop_set_all_v1.png"
+    }
+  }
+}
