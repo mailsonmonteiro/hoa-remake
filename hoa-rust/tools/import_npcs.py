@@ -20,6 +20,9 @@ LARGE, SMALL = 256, 92
 NAMES = [("Trainer", "trainer"), ("Centaur", "chiron"), ("Mage", "mage"), ("Dealer", "dealer"),
          ("Witch", "witch"), ("OldLady", "old_lady"), ("Maiden", "maiden")]
 BODY = {
+    "trainer": (0.575, 0.990, 0.395),
+    "mage": (0.590, 0.985, 0.330),
+    "dealer": (0.475, 0.985, 0.310),
     "chiron": (0.475, 0.990, 0.405),
     "witch": (0.510, 0.985, 0.315),
     "old_lady": (0.438, 0.990, 0.410),

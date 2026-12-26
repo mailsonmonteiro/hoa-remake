@@ -333,8 +333,9 @@ This file only covers the remake's changes.
 ### 23. The characters on the map as drawings (2026-12-26)
 - Not in the original (changes 6 to 10 added them, drawn from shapes).
 - Remake: Chiron, the Witch, the Old lady and the Maiden have drawings in the
-  heroes' style, one Nano Banana image each. The Trainer, the Mage and the
-  Dealer will use unused drawings of the designer's and are shapes until then.
+  heroes' style, made with Nano Banana. The Trainer (a gladiator), the Mage (a
+  hooded wizard) and the Dealer (a bandit in a sombrero) are the designer's
+  own drawings, which no game had used yet.
 - Everyone has the same body size and ground line in the map boxes, on the
   tabs and on their own screen, and breathes slowly.
 - Looks only: prices, wares and pacts are unchanged.
@@ -368,7 +369,7 @@ This file only covers the remake's changes.
 
 Changes 5 to 15: the numbers the designer didn't set are starting values, marked
 START in hoa-source/hoa_balance.yaml under `progression`. Characters
-and artifacts are drawn in code (characters until change 23), and evolved heroes carry a gold star. Code: src/progression.rs, src/run.rs,
+and artifacts are drawn in code (characters: see change 23), and evolved heroes carry a gold star. Code: src/progression.rs, src/run.rs,
 src/between.rs, src/npc_art.rs, src/battle.rs. Tests: src/sim_tests.rs.
 
 ## Choices made where the original was unclear or incomplete
