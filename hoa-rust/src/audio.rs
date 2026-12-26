@@ -45,23 +45,23 @@ pub struct Def {
 
 sounds! {
     // what          file            vol   rate  vary  gap   voices
-    SwordHit         "sword_hit"     0.40  1.00  0.08  0.06  3;
-    HeavyHit         "sword_hit"     0.55  0.78  0.06  0.08  2;
+    SwordHit         "sword_hit"     0.62  1.00  0.08  0.06  3;
+    HeavyHit         "sword_hit"     0.90  0.78  0.06  0.08  2;
     Stomp            "slam"          0.55  1.00  0.05  0.15  2;
     BowShot          "bow_shot"      0.32  1.00  0.08  0.06  3;
-    ArrowHit         "arrow_hit"     0.28  1.00  0.10  0.06  3;
+    ArrowHit         "arrow_hit"     0.32  1.00  0.10  0.06  3;
     MageCast         "magic_cast"    0.32  1.00  0.08  0.09  3;
     SummonerCast     "magic_cast"    0.30  1.22  0.06  0.12  2;
     FireCast         "fire"          0.34  1.12  0.08  0.09  2;
     FireHit          "fire"          0.42  0.86  0.06  0.09  3;
     Curse            "curse"         0.34  1.00  0.05  0.15  2;
     Thunder          "thunder"       0.75  1.00  0.05  0.05  3;
-    SlimeHit         "slime_hit"     0.34  1.00  0.12  0.08  3;
-    SlimeDeath       "slime_death"   0.40  1.00  0.12  0.06  4;
+    SlimeHit         "slime_hit"     0.30  1.00  0.12  0.08  3;
+    SlimeDeath       "slime_death"   0.36  1.00  0.12  0.06  4;
     BossAttack       "boss_attack"   0.65  1.00  0.05  0.20  2;
     BossSkill        "boss_attack"   0.50  0.80  0.04  0.30  2;
     BossArrives      "wave_start"    0.90  0.75  0.00  1.00  1;
-    BossDeath        "boss_death"    0.90  1.00  0.00  0.50  1;
+    BossDeath        "boss_death"    1.00  1.00  0.00  0.50  1;
     HeroPlaced       "hero_placed"   0.60  1.00  0.05  0.05  3;
     HeroLost         "hero_lost"     0.60  1.00  0.05  0.15  2;
     CardPick         "card_pick"     0.50  1.00  0.05  0.03  3;
@@ -233,9 +233,11 @@ impl Player {
         }
         if track != self.track {
             self.track = track;
-            let file = track.and_then(|t| FILES.iter().position(|(n, _)| *n == t.file()));
+            // A boss without its own track keeps the battle's.
+            let find = |t: Track| FILES.iter().position(|(n, _)| *n == t.file());
+            let file = track.and_then(|t| find(t).or_else(|| if t == Track::Menu { None } else { find(Track::Battle) }));
             if self.log {
-                println!("{now:8.2}  music {track:?}");
+                println!("{now:8.2}  music {track:?}  {}", file.map_or("(no file)", |f| FILES[f].0));
             }
             host::music(file);
         }
@@ -334,7 +336,7 @@ mod host {
 }
 
 /// Where both sliders stand on the first visit.
-const MUSIC_START: f32 = 0.6;
+const MUSIC_START: f32 = 0.5;
 const EFFECTS_START: f32 = 0.8;
 
 #[cfg(test)]

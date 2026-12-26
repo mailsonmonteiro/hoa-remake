@@ -7,11 +7,12 @@
   const FADE = 1.2;   // seconds to change from one track to the next
   const SEAM = 2.5;   // seconds a track overlaps itself where it loops
   const MAX_SOUNDS = 24;
+  const MASTER = 1.8;  // both sliders at the top
 
   let ctx = null, sfxBus, musicBus, quietBus, unlocked = false;
   const files = [];           // id -> {bytes, buffer, wait}
   const live = [];            // sounds playing now: {id, src, gain}
-  let volume = { music: 0.6, effects: 0.8, muted: false };
+  let volume = { music: 0.5, effects: 0.8, muted: false };
   let track = -1, player = null;
 
   function start() {
@@ -41,7 +42,7 @@
   // Sliders feel even when the loudness goes with the square of them.
   function levels(secs) {
     if (!ctx) return;
-    const on = volume.muted ? 0 : 1;
+    const on = volume.muted ? 0 : MASTER;
     slide(sfxBus.gain, on * volume.effects ** 2, secs);
     slide(musicBus.gain, on * volume.music ** 2, secs);
   }
