@@ -37,7 +37,7 @@ TILES = os.path.join(os.path.dirname(ROOT), "hoa-art", "tiles.json")
 # map paints its round trees about 57 px tall, bushes 15, the boulder 27.
 HEIGHTS = {"tree": 56, "apple": 56, "oak": 56, "pine": 60, "bush": 16, "shrub": 16,
            "rock": 18, "boulder": 26, "stone": 18, "log": 16, "stump": 16, "sign": 30,
-           "flower": 9, "bare": 56, "lamp": 40, "cabin": 66}
+           "flower": 9, "grass": 8, "bare": 56, "lamp": 40, "cabin": 66}
 RENDER_SCALE = 2  # the game draws at 2x, so pictures keep 2 px per game pixel
 
 
