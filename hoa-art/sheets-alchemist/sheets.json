@@ -1,0 +1,282 @@
+{
+ "_about": "The Alchemist, Druid and Necromancer in the layout of hoa-art/sheets-evolved. Each hero has a body sheet and separate attack-effect sheets drawn aimed to the right. Every cell is the full 700x700 animation frame scaled to the cell; frames run left to right, top to bottom and count from 0. Effects marked rotates:true can be turned about 'pivot' to the aim direction (or drawn from 'start'); effects marked rotates:false must stay upright and only be moved, with 'start' as the point on the ground they sit on. Effects whose 'what' begins with PROJECTILE are the drawn missile flying away; the game's real projectile replaces them. first_frame..last_frame is the range of cells that are not empty. No idle clips exist for these heroes. card_<hero>.png is the hero in the rest pose with the weapon as held, no shadow, 360 px tall; flask.png is one still flask, 64 px tall.",
+ "cell": [
+  256,
+  256
+ ],
+ "source_frame_px": 700,
+ "scale": 0.36571,
+ "frame_index_base": 0,
+ "directions": 8,
+ "done_differently": [
+  "Two effect sheets were not on the list and were added so nothing drawn is lost: alchemist_fx_upright.png (the splash) and necromancer_fx_upright.png (the ghosts).",
+  "The card pictures include the weapon as the hero holds it at rest (flask, staff, scythe); the rig has no rest pose without it.",
+  "Where a hit frame fell between the frames kept for 20 fps, the exact hit frame replaces its nearest neighbour; see source_frames."
+ ],
+ "extras": {
+  "flask": "flask.png",
+  "cards": [
+   "card_alchemist.png",
+   "card_druid.png",
+   "card_necromancer.png"
+  ]
+ },
+ "heroes": {
+  "alchemist": {
+   "body": {
+    "file": "alchemist_body.png"
+   },
+   "animation": "Basic attack",
+   "cell": [
+    256,
+    256
+   ],
+   "columns": 8,
+   "rows": 4,
+   "frames": 28,
+   "fps": 20,
+   "loops": true,
+   "hit_frames": [
+    8
+   ],
+   "feet_anchor": [
+    109.7,
+    209.6
+   ],
+   "body_height": 75.3,
+   "faces": "right; flip horizontally to face left",
+   "effects": [
+    {
+     "file": "alchemist_fx_flask.png",
+     "rotates": true,
+     "what": "PROJECTILE: the thrown flask alone, tumbling in an arc to the right from the hand to where it lands (frames 8 to 14). Leave it out if the game draws its own flask",
+     "start": [
+      [
+       128.7,
+       104.6
+      ]
+     ],
+     "start_per_hit_frame": [
+      8
+     ],
+     "first_frame": 8,
+     "last_frame": 14,
+     "pivot": [
+      109.7,
+      175.5
+     ]
+    },
+    {
+     "file": "alchemist_fx_upright.png",
+     "rotates": false,
+     "what": "the splash where the flask lands: teal puddle, green and teal smoke puffs, impact star, ring and glass shards. Not asked for; added so the splash is not lost. It starts on the impact frame (15), not on the hit frame",
+     "start": [
+      [
+       209.9,
+       214.3
+      ]
+     ],
+     "start_per_hit_frame": [
+      8
+     ],
+     "first_frame": 15,
+     "last_frame": 27
+    }
+   ],
+   "source_frames": [
+    1,
+    4,
+    7,
+    10,
+    13,
+    16,
+    19,
+    22,
+    26,
+    28,
+    31,
+    34,
+    37,
+    40,
+    43,
+    47,
+    49,
+    52,
+    55,
+    58,
+    61,
+    64,
+    67,
+    70,
+    73,
+    76,
+    79,
+    82
+   ],
+   "impact_frame": 15,
+   "notes": "hit_frames is the frame the flask leaves the hand (8), as asked; the rig's own hit was the landing (frame 15, kept as impact_frame). From frame 8 the body sheet has no flask until a new one appears in the hand at frame 19."
+  },
+  "druid": {
+   "body": {
+    "file": "druid_body.png"
+   },
+   "animation": "Basic attack",
+   "cell": [
+    256,
+    256
+   ],
+   "columns": 8,
+   "rows": 4,
+   "frames": 26,
+   "fps": 20,
+   "loops": true,
+   "hit_frames": [
+    12
+   ],
+   "feet_anchor": [
+    109.7,
+    209.6
+   ],
+   "body_height": 95.1,
+   "faces": "right; flip horizontally to face left",
+   "effects": [
+    {
+     "file": "druid_fx_upright.png",
+     "rotates": false,
+     "what": "impact star, soil puffs, ground ring, four growing branches with leaves, and flying leaves; drawn to the right of the hero, not rotated",
+     "start": [
+      [
+       182.9,
+       214.3
+      ]
+     ],
+     "start_per_hit_frame": [
+      12
+     ],
+     "first_frame": 12,
+     "last_frame": 23
+    }
+   ],
+   "source_frames": [
+    1,
+    4,
+    7,
+    10,
+    13,
+    16,
+    19,
+    22,
+    25,
+    28,
+    31,
+    34,
+    37,
+    40,
+    43,
+    46,
+    49,
+    52,
+    55,
+    58,
+    61,
+    64,
+    67,
+    70,
+    73,
+    76
+   ],
+   "notes": "The leaves that swirl around the Druid while the staff charges, and the staff's glow, stay in the body sheet."
+  },
+  "necromancer": {
+   "body": {
+    "file": "necromancer_body.png"
+   },
+   "animation": "Basic attack",
+   "cell": [
+    256,
+    256
+   ],
+   "columns": 8,
+   "rows": 4,
+   "frames": 26,
+   "fps": 20,
+   "loops": true,
+   "hit_frames": [
+    13
+   ],
+   "feet_anchor": [
+    109.7,
+    209.6
+   ],
+   "body_height": 83.9,
+   "faces": "right; flip horizontally to face left",
+   "effects": [
+    {
+     "file": "necromancer_fx_rotate.png",
+     "rotates": true,
+     "what": "green scythe swoosh and impact star, drawn swinging to the right",
+     "start": [
+      [
+       203.3,
+       187.2
+      ]
+     ],
+     "start_per_hit_frame": [
+      13
+     ],
+     "first_frame": 11,
+     "last_frame": 15,
+     "pivot": [
+      109.7,
+      175.5
+     ]
+    },
+    {
+     "file": "necromancer_fx_upright.png",
+     "rotates": false,
+     "what": "three small ghosts rising from the ground with a green ground glow and green flame sparks. Not asked for; kept apart so the body and the swoosh stay clean",
+     "start": [
+      [
+       199.3,
+       213.6
+      ]
+     ],
+     "start_per_hit_frame": [
+      13
+     ],
+     "first_frame": 14,
+     "last_frame": 24
+    }
+   ],
+   "source_frames": [
+    1,
+    4,
+    7,
+    10,
+    13,
+    16,
+    19,
+    22,
+    25,
+    28,
+    31,
+    34,
+    37,
+    39,
+    43,
+    46,
+    49,
+    52,
+    55,
+    58,
+    61,
+    64,
+    67,
+    70,
+    73,
+    76
+   ],
+   "notes": "The green glow in the eyes, on the scythe gem and at the hood, and the gathering sparks, stay in the body sheet."
+  }
+ }
+}
