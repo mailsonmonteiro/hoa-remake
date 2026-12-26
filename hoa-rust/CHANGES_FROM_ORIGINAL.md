@@ -401,8 +401,13 @@ This file only covers the remake's changes.
   64.5% of runs without the line, 60.8% taking it like any other hero, 68.2%
   favoring it, 67.0% with Druids only and 58.9% with Necromancers only (2,000
   runs each on the 15 stages).
-- Shapes drawn in code until the three heroes' animations are packed. They
-  use sounds that were already in the game.
+- The three heroes move with their own drawings, on the map and on their
+  cards. The Alchemist's splash plays where the flask lands, the Druid's
+  branches hold the rooted monster and stand as thorn trees, and the
+  Necromancer's ghosts rise with each skeleton. Puddles and skeletons are
+  drawn in code. The sounds were already in the game.
+- Art: hoa-art/sheets-alchemist, brought in by tools/import_sheets.py --add,
+  tools/import_alchemy_art.py and tools/import_ui.py.
 - Code: src/alchemy.rs, src/alchemy_art.rs, src/data.rs, src/battle.rs,
   src/run.rs. Tests: src/alchemy_tests.rs, src/sim_tests.rs.
 

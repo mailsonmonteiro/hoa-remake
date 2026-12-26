@@ -2,6 +2,7 @@
 
 mod alchemy;
 mod alchemy_art;
+mod alchemy_table;
 mod ambient;
 mod audio;
 mod battle;

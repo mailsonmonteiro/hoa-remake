@@ -71,11 +71,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT_RS = os.path.join(ROOT, "src", "hero_sheets.rs")
 ASSETS = os.path.join(ROOT, "assets", "heroes")
-HEROES = ["summoner", "archer", "warrior", "mage", "cleric", "hunter", "barbarian", "fire_mage"]
+HEROES = ["summoner", "archer", "warrior", "mage", "cleric", "hunter", "barbarian", "fire_mage",
+          "alchemist", "druid", "necromancer"]
 # Evolved heroes, optional: without a sheet the game tints the base hero's.
 # Cell heights that make each a little bigger than the hero it evolves from
 # (68 px); the Barbarian's drawing is already bigger than the Warrior's.
-EVOLVED = {"hunter": 76, "barbarian": 68, "fire_mage": 73}
+EVOLVED = {"hunter": 76, "barbarian": 68, "fire_mage": 73, "druid": 70, "necromancer": 73}
+# Drawn where they happen, away from the hero (tools/import_alchemy_art.py).
+AWAY = ["alchemist_fx_upright.png", "druid_fx_upright.png", "necromancer_fx_upright.png"]
 
 HEADER = """//! Written by tools/import_sheets.py. Do not edit by hand.
 """
@@ -298,6 +301,9 @@ def main():
         shutil.copyfile(png, dest)
         fx_items = []
         for e in effect_entries(h):
+            if e["file"] in AWAY:
+                print(f"{hero}: effect {e['file']} left out, the game draws it where it happens")
+                continue
             if e.get("projectile", str(e.get("what", "")).startswith("PROJECTILE")):
                 print(f"{hero}: effect {e['file']} left out, the game flies its own")
                 continue

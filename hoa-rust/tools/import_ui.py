@@ -17,6 +17,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "hoa-art" / "cards-menus"
 EVOLVED = ROOT / "hoa-art" / "sheets-evolved"
+ALCHEMY = ROOT / "hoa-art" / "sheets-alchemist"
 OUT = ROOT / "hoa-rust" / "assets" / "ui"
 LANCZOS = Image.LANCZOS
 
@@ -315,6 +316,9 @@ def cards():
     sheet = json.loads((EVOLVED / "sheets.json").read_text())
     for n in ["hunter", "barbarian", "fire_mage"]:
         pics[n] = evolved_hero(sheet, n)
+    for n in ["alchemist", "druid", "necromancer"]:
+        im = Image.open(ALCHEMY / f"card_{n}.png").convert("RGBA")
+        pics[n] = im.crop(im.getbbox())
     for n, p in pics.items():
         p.thumbnail((190, 160), LANCZOS)
         save(p, f"hero_{n}")

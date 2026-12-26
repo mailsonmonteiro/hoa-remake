@@ -264,9 +264,8 @@ pub enum EffectKind {
     Gaze(Vec2),
     /// Skull Lord's heal.
     Mend,
-    /// Change 26: a flask breaking, roots, a tree growing, a skeleton rising.
+    /// Change 26: a flask breaking, a tree growing, a skeleton rising.
     Shatter(Option<CardKind>),
-    Roots,
     Grow,
     Rise,
 }
@@ -1054,7 +1053,6 @@ impl Battle {
                                 e.root = e.root.max(crate::alchemy::ROOT * if e.kind.is_boss() { BOSS_STUN } else { 1.0 });
                                 curse_at = Some(e.pos);
                                 play_at(Sfx::Roots, e.pos);
-                                effects.push(Effect { kind: EffectKind::Roots, pos: e.pos, t: 0.0, dur: 0.5 });
                             }
                             UnitKind::Hero(CardKind::Mage) => {
                                 hit_enemy(e, dmg);

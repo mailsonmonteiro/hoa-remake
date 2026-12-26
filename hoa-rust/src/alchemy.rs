@@ -148,7 +148,7 @@ impl Battle {
             }
             play_at(Sfx::FlaskBreak, f.to);
             curse_area(enemies, effects, f.to, f.curse);
-            effects.push(Effect { kind: EffectKind::Shatter(f.mix), pos: f.to, t: 0.0, dur: 0.35 });
+            effects.push(Effect { kind: EffectKind::Shatter(f.mix), pos: f.to, t: 0.0, dur: 0.6 });
             puddles.push(Puddle { pos: f.to, reach, left: PUDDLE.1, mix: f.mix, dps: f.dps, tick: PUDDLE_TICK });
             false
         });
@@ -254,7 +254,7 @@ impl Battle {
             .map(|u| (u.id, u.level));
         let Some((owner, level)) = who else { return };
         self.add_ally(AllyKind::Skeleton, at, SKELETON.0 + SKELETON_HP_LEVEL * level as f32, SKELETON.3, owner);
-        self.fx(EffectKind::Rise, at, 0.5);
+        self.fx(EffectKind::Rise, at, 0.55);
         play_at(Sfx::DeadRise, at);
     }
 

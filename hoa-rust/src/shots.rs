@@ -19,7 +19,7 @@ pub const NAMES: [&str; 43] = [
 
 /// The pictures to take: all of NAMES, or those named in $HOA_SHOT, separated
 /// by commas. Also "land_<id>", a stage's land, "fight_<id>", a fight on it,
-/// and "brew_<id>", the same with the Alchemist and its evolutions (change 26).
+/// and "brew_<id>" or "brew_<id>+<frames>", the same with the Alchemist and its evolutions (change 26).
 pub fn names() -> Vec<String> {
     match std::env::var("HOA_SHOT") {
         Ok(v) => v.split(',').map(str::to_string).collect(),
@@ -247,7 +247,12 @@ pub fn setup(app: &mut App, name: &str) {
         return land(app, id, false, false);
     }
     if let Some(id) = name.strip_prefix("brew_") {
-        return land(app, id, true, true);
+        // "brew_<id>+30" is half a second later.
+        let (id, later) = id.split_once('+').unwrap_or((id, "0"));
+        land(app, id, true, true);
+        let b = app.run.as_mut().unwrap().battle.as_mut().unwrap();
+        (0..later.parse().unwrap_or(0)).for_each(|_| b.update(1.0 / 60.0));
+        return;
     }
     if let Some(id) = name.strip_prefix("fight_") {
         return land(app, id, true, false);

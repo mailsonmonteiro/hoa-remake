@@ -202,7 +202,6 @@ pub fn draw_hero_shape(kind: UnitKind, pos: Vec2, r: f32, facing: Vec2, flash: f
                 draw_circle(p.x, p.y, r * 0.32, WHITE);
             }
         }
-        UnitKind::Hero(k) => crate::alchemy_art::wear(k, pos, r),
         _ => {}
     }
 }
@@ -518,7 +517,7 @@ pub fn draw_effect(e: &Effect) {
             draw_circle_lines(e.pos.x, e.pos.y, 30.0 * (1.0 - k) + 10.0, 3.0, Color::new(0.6, 0.85, 1.0, a));
         }
         // Change 26, drawn above.
-        EffectKind::Shatter(_) | EffectKind::Roots | EffectKind::Grow | EffectKind::Rise => {}
+        EffectKind::Shatter(_) | EffectKind::Grow | EffectKind::Rise => {}
     }
 }
 
