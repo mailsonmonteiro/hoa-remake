@@ -1,0 +1,26 @@
+{
+  "about": "height: game px on the map. foot: cells blocked when the prop blocks, [0, 0] never blocks. anchor: the foot in png px. theme: where it belongs, any theme may use any kind.",
+  "kinds": {
+    "apple_tree_1": {"theme": "slime", "height": 58.0, "foot": [2, 1], "png": "../props/apple_tree_1.png", "anchor": [52.2, 113.0]},
+    "apple_tree_2": {"theme": "slime", "height": 58.0, "foot": [2, 1], "png": "../props/apple_tree_2.png", "anchor": [49.9, 114.0]},
+    "boulder_1": {"theme": "slime", "height": 24.0, "foot": [2, 1], "png": "../props/boulder_1.png", "anchor": [35.8, 54.0]},
+    "boulder_large": {"theme": "slime", "height": 30.0, "foot": [2, 1], "png": "../props/boulder_large.png", "anchor": [36.1, 54.0]},
+    "boulder_mossy": {"theme": "slime", "height": 26.0, "foot": [2, 1], "png": "../props/boulder_mossy.png", "anchor": [42.2, 54.0]},
+    "bush": {"theme": "slime", "height": 16.0, "foot": [1, 1], "png": "../props/bush.png", "anchor": [21.6, 34.0]},
+    "bush_berry": {"theme": "slime", "height": 16.0, "foot": [1, 1], "png": "../props/bush_berry.png", "anchor": [25.3, 34.0]},
+    "bush_wide": {"theme": "slime", "height": 17.0, "foot": [1, 1], "png": "../props/bush_wide.png", "anchor": [29.6, 34.0]},
+    "cabin": {"theme": "slime", "height": 66.0, "foot": [5, 2], "png": "../props/cabin.png", "anchor": [68.3, 134.0]},
+    "flower_patch": {"theme": "slime", "height": 11.0, "foot": [0, 0], "png": "../props/flower_patch.png", "anchor": [10.9, 20.0]},
+    "grass_tuft": {"theme": "slime", "height": 10.0, "foot": [0, 0], "png": "../props/grass_tuft.png", "anchor": [9.9, 17.0]},
+    "log": {"theme": "slime", "height": 14.0, "foot": [1, 1], "png": "../props/log.png", "anchor": [11.4, 34.0]},
+    "rock": {"theme": "slime", "height": 16.0, "foot": [1, 1], "png": "../props/rock.png", "anchor": [23.8, 38.0]},
+    "rock_flat": {"theme": "slime", "height": 12.0, "foot": [1, 1], "png": "../props/rock_flat.png", "anchor": [36.2, 37.0]},
+    "rock_small": {"theme": "slime", "height": 10.0, "foot": [1, 1], "png": "../props/rock_small.png", "anchor": [25.2, 38.0]},
+    "sign": {"theme": "slime", "height": 30.0, "foot": [1, 1], "png": "../props/sign.png", "anchor": [28.8, 62.0]},
+    "stump": {"theme": "slime", "height": 16.0, "foot": [1, 1], "png": "../props/stump.png", "anchor": [24.3, 34.0]},
+    "tree_round_1": {"theme": "slime", "height": 58.0, "foot": [2, 1], "png": "../props/tree_round_1.png", "anchor": [51.5, 113.0]},
+    "tree_round_2": {"theme": "slime", "height": 58.0, "foot": [2, 1], "png": "../props/tree_round_2.png", "anchor": [51.8, 114.0]},
+    "tree_round_3": {"theme": "slime", "height": 58.0, "foot": [2, 1], "png": "../props/tree_round_3.png", "anchor": [51.8, 113.0]},
+    "tree_young": {"theme": "slime", "height": 46.0, "foot": [2, 1], "png": "../props/tree_young.png", "anchor": [47.2, 113.0]}
+  }
+}
