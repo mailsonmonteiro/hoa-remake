@@ -239,14 +239,21 @@ This file only covers the remake's changes.
   resting clip, and the King has one more for when his Babies pop out.
 - Looks only: health, damage, speed, reach and attack timing are unchanged.
   The drawn blow lands at the moment the damage does.
-- The Skull Lord and the Elder Beholder are still drawn in code.
 - Art: hoa-art/monster-sheets. Code: src/monsters.rs, src/monster_sheets.rs
   (written by tools/import_monsters.py). Tests: in src/monsters.rs.
 
+### 18. The last two bosses animated from the original drawings (2026-12-26)
+- Remake: the Skull Lord of stage 6 is the hooded black and gold skull with the
+  bone staff, a boss drawn for the original that never got into it. The
+  Elder Beholder of stage 9 is the purple Beholder. Both walk, attack and
+  rest, and the Skull Lord raises its staff when it heals.
+- Looks only: names, health, damage, speed, reach and skills are unchanged.
+- Art: hoa-art/monster-sheets. Code: src/monster_sheets.rs.
+
 Changes 5 to 15: the numbers the designer didn't set are starting values, marked
-START in hoa-source/hoa_balance.yaml under `progression`. Characters, the last
-two bosses and artifacts are drawn in code, and evolved heroes borrow the base
-hero's animation with a tint and a star. Code: src/progression.rs, src/run.rs,
+START in hoa-source/hoa_balance.yaml under `progression`. Characters
+and artifacts are drawn in code, and evolved heroes borrow the base hero's
+animation with a tint and a star. Code: src/progression.rs, src/run.rs,
 src/between.rs, src/npc_art.rs, src/battle.rs. Tests: src/sim_tests.rs.
 
 ## Choices made where the original was unclear or incomplete
