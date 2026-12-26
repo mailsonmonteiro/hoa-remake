@@ -102,11 +102,14 @@ def tile(theme, src, how, size, strength):
         pad = np.pad(a, ((size, size), (size, size), (0, 0)), "reflect")
         low = np.asarray(Image.fromarray(pad.clip(0, 255).astype("uint8")).filter(ImageFilter.GaussianBlur(size / 7))).astype(float)[size:-size, size:-size]
         flat = a / low.clip(8)
+        # One axis at a time: the moved copy's own seam falls in the middle,
+        # where the picture itself shows and the copy doesn't.
         d = np.minimum(np.arange(size), np.arange(size)[::-1]) / (size / 2)
-        w = np.clip((np.minimum.outer(d, d) - .04) / .3, 0, 1)[..., None]
+        w = np.clip((d - .04) / .3, 0, 1)
         w = w * w * (3 - 2 * w)
-        moved = np.roll(flat, (size // 2, size // 2), (0, 1))
-        flat = 1 + ((flat - 1) * w + (moved - 1) * (1 - w)) / np.sqrt(w * w + (1 - w) ** 2)
+        for axis, k in ((0, w[:, None, None]), (1, w[None, :, None])):
+            moved = np.roll(flat, size // 2, axis)
+            flat = 1 + ((flat - 1) * k + (moved - 1) * (1 - k)) / np.sqrt(k * k + (1 - k) ** 2)
     out = (1 + (flat - 1) * strength) * 128
     img = Image.fromarray(out.clip(0, 255).round().astype("uint8"))
     return img, mean

@@ -477,8 +477,8 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
     ambient::draw_sky();
 
     // ---- top bar
-    // The name makes way for the boss's own once there's a pact to show too.
-    let place = if pact.is_some() && b.enemies.iter().any(|e| e.kind.is_boss()) { "" } else { &b.map.name };
+    // The land's name makes way for the boss's.
+    let place = if b.enemies.iter().any(|e| e.kind.is_boss()) { "" } else { &b.map.name };
     let mut line = format!("Stage {}/{}  {place}   Crystals {crystals}", stage + 1, stages);
     if let Some(p) = pact {
         line += &format!("   Pact: {}", p.curse.name());
