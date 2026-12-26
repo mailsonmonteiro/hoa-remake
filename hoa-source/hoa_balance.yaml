@@ -134,6 +134,35 @@ remake_changes:
       original: none
       remake: "a card from the hand goes under the deck and the top card takes its place at once"
       code: hoa-rust src/data.rs DISCARD_WAIT; src/battle.rs discard
+    - id: 24
+      date: 2026-12-26
+      name: Fifteen stages on three lands
+      where: run_structure.stages
+      original: "one collision layout (Fase 1) for every stage"
+      remake: "each stage is played on a land of the boss you meet next: 5 for each boss, 3 dealt at random per run, none twice. Fase 1 is Meadow Ford. No other number changed."
+      code: hoa-rust assets/stages/*.json, src/stages.rs
+      # Test bot, 800 runs each: the original map everywhere except in the three
+      # stages the land is made for. lost: runs lost in those three stages, of the
+      # runs that got there. All on the original map: 65.0% won, lost 3.4, 13.8 and
+      # 21.9. As a real run deals them: 64.1% won. This bot places heroes better
+      # than the one behind the figures of changes 12 to 15 (41% on the same map),
+      # so compare only with the 65.0.
+      lands:
+        - {id: meadow_ford, name: Meadow Ford, boss: SlimeKing, entrances: 6, bot_wins_percent: 65.0, lost_percent: 3.4}
+        - {id: orchard_roads, name: Orchard Roads, boss: SlimeKing, entrances: 4, bot_wins_percent: 63.1, lost_percent: 1.1}
+        - {id: lake_meadow, name: Lake Meadow, boss: SlimeKing, entrances: 4, bot_wins_percent: 62.6, lost_percent: 0.5}
+        - {id: slime_delta, name: Slime Delta, boss: SlimeKing, entrances: 5, bot_wins_percent: 67.5, lost_percent: 0.2}
+        - {id: sinking_bog, name: Sinking Bog, boss: SlimeKing, entrances: 6, bot_wins_percent: 64.9, lost_percent: 3.9}
+        - {id: graveyard_gate, name: Graveyard Gate, boss: SkullLord, entrances: 4, bot_wins_percent: 66.9, lost_percent: 10.7}
+        - {id: old_bridge, name: Old Bridge, boss: SkullLord, entrances: 5, bot_wins_percent: 59.6, lost_percent: 16.4}
+        - {id: crypt_rows, name: Crypt Rows, boss: SkullLord, entrances: 4, bot_wins_percent: 66.1, lost_percent: 14.0}
+        - {id: tar_fields, name: Tar Fields, boss: SkullLord, entrances: 6, bot_wins_percent: 65.6, lost_percent: 11.4}
+        - {id: bone_cross, name: Bone Crossroads, boss: SkullLord, entrances: 4, bot_wins_percent: 68.4, lost_percent: 12.7}
+        - {id: crystal_canyon, name: Crystal Canyon, boss: ElderBeholder, entrances: 5, bot_wins_percent: 63.1, lost_percent: 24.2}
+        - {id: void_isles, name: Void Isles, boss: ElderBeholder, entrances: 4, bot_wins_percent: 58.2, lost_percent: 30.0}
+        - {id: the_spiral, name: The Spiral, boss: ElderBeholder, entrances: 5, bot_wins_percent: 72.1, lost_percent: 13.4}
+        - {id: twin_rivers, name: Twin Rivers, boss: ElderBeholder, entrances: 5, bot_wins_percent: 56.6, lost_percent: 32.0}
+        - {id: the_gaze, name: The Gaze, boss: ElderBeholder, entrances: 6, bot_wins_percent: 59.4, lost_percent: 28.7}
   choices_where_the_original_was_unclear:
     # Made by the remake before the change log started; values are what the build uses.
     - {id: stage_8, where: run_structure.stages, value: "stage 8 added, wave_tiers [22, 28, 34, 40, 46]; scored on crystals (run length: see change 5)"}
