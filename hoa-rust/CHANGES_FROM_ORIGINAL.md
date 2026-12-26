@@ -333,7 +333,8 @@ This file only covers the remake's changes.
 ### 23. The characters on the map as drawings (2026-12-26)
 - Not in the original (changes 6 to 10 added them, drawn from shapes).
 - Remake: Chiron, the Witch, the Old lady and the Maiden have drawings in the
-  heroes' style, made with Nano Banana. The Trainer (a gladiator), the Mage (a
+  heroes' style, made with Nano Banana. The Maiden wears a blindfold of
+  flowers whose small thorns hurt her, the designer's idea. The Trainer (a gladiator), the Mage (a
   hooded wizard) and the Dealer (a bandit in a sombrero) are the designer's
   own drawings, which no game had used yet.
 - Everyone has the same body size and ground line in the map boxes, on the

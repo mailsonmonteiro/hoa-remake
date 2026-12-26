@@ -14,5 +14,5 @@ pub static NPC_PICS: &[NpcPic] = &[
     NpcPic { npc: Npc::Dealer, large: include_bytes!("../assets/npcs/dealer.png"), small: include_bytes!("../assets/npcs/dealer_small.png"), width: 1.134, foot: [0.475, 0.985], body: 0.310 },
     NpcPic { npc: Npc::Witch, large: include_bytes!("../assets/npcs/witch.png"), small: include_bytes!("../assets/npcs/witch_small.png"), width: 0.941, foot: [0.510, 0.985], body: 0.315 },
     NpcPic { npc: Npc::OldLady, large: include_bytes!("../assets/npcs/old_lady.png"), small: include_bytes!("../assets/npcs/old_lady_small.png"), width: 0.880, foot: [0.438, 0.990], body: 0.410 },
-    NpcPic { npc: Npc::Maiden, large: include_bytes!("../assets/npcs/maiden.png"), small: include_bytes!("../assets/npcs/maiden_small.png"), width: 0.966, foot: [0.570, 0.960], body: 0.385 },
+    NpcPic { npc: Npc::Maiden, large: include_bytes!("../assets/npcs/maiden.png"), small: include_bytes!("../assets/npcs/maiden_small.png"), width: 0.973, foot: [0.550, 0.980], body: 0.395 },
 ];

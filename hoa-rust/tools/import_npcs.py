@@ -26,7 +26,7 @@ BODY = {
     "chiron": (0.475, 0.990, 0.405),
     "witch": (0.510, 0.985, 0.315),
     "old_lady": (0.438, 0.990, 0.410),
-    "maiden": (0.570, 0.960, 0.385),
+    "maiden": (0.550, 0.980, 0.395),
 }
 
 HEAD = """//! Written by tools/import_npcs.py. Do not edit by hand.
