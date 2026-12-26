@@ -93,6 +93,10 @@ The style reference is the approved Fase 1 ground, so the props match the map th
 
 Into the game (free, local): `cd ../hoa-rust && python3 -I tools/import_props.py ../hoa-art/output/tiles/<stamp>/prop_set_all_v1.png --set prop_set_all`. It finds each object, names it from `cut_names`, scales it to its size on the map (round trees about 57 game px tall, as in the 2021 map), saves `assets/props/*.png` and writes `src/prop_art.rs`. If it finds a different number of objects than names, it saves nothing and lists what it found. Any kind with no picture keeps the painted sprite.
 
+### Sizes in the game
+
+A sheet's sizes don't matter: `import_props.py` scales every object to its own height on the map, taken from the 2021 Fase 1 map, so the props keep the original proportions to each other, to the ground and to the heroes. Heights in game pixels (the field is 800 x 640): trees and apple trees 56, cabin 66, signpost 30, boulders 26, rocks 18, bushes 16, logs and stumps 16, flowers 9, grass tufts 8. A single prop can be changed with `--height name=px`. After importing, check a battle screenshot with heroes on the map before the page is updated.
+
 ## Options worth knowing
 
 - `--items a,b` picks items; `--kind map|ground|texture|prop|prop_set` and `--remake-only` filter.
