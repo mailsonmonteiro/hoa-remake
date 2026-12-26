@@ -7,11 +7,7 @@ import assert from 'node:assert/strict';
 let clock = 0, timers = [], nodes = [], store = {}, listeners = {}, plugin;
 const param = v => ({ value: v, log: [],
   cancelScheduledValues() {}, setValueAtTime(v, t) { this.log.push(['set', v, t]); this.value = v; },
-  linearRampToValueAtTime(v, t) { this.log.push(['ramp', v, t]); this.value = v; },
-  setValueCurveAtTime(c, t, d) {
-    for (const [k, , t0, d0] of this.log) if (k === 'curve') assert(t >= t0 + d0 || t + d <= t0, 'curves overlap');
-    this.log.push(['curve', [...c], t, d]);
-  } });
+  linearRampToValueAtTime(v, t) { this.log.push(['ramp', v, t]); this.value = v; } });
 class Ctx {
   constructor() { this.state = 'suspended'; this.destination = {}; Ctx.last = this; }
   get currentTime() { return clock; }
@@ -45,7 +41,7 @@ g.hoa_audio_set(0.5, 1, 0);
 await tick();
 g.hoa_audio_sfx(0, 1, 1, 0, 3);
 assert.equal(sources().length, 0, 'silent before the first click');
-g.hoa_audio_music(1); await tick();
+g.hoa_audio_music(1, 83.96); await tick();
 fire('pointerdown'); await tick();
 assert.equal(Ctx.last.state, 'running', 'the first click wakes it');
 
@@ -60,18 +56,20 @@ for (; clock < 600; clock += 0.5) timers.forEach(f => f());
 const rounds = sources().filter(s => s.buffer.duration > 1).sort((a, b) => a.at - b.at);
 assert(rounds.length >= 7);
 for (let i = 1; i < rounds.length; i++) {
-  const over = rounds[i - 1].at + 84 - rounds[i].at;
-  assert(Math.abs(over - 2.5) < 1e-6, `overlap ${over}`);
-  const down = rounds[i - 1].out[0].gain.log.findLast(l => l[0] === 'curve'), up = rounds[i].out[0].gain.log.find(l => l[0] === 'curve');
-  assert(Math.abs(down[2] - up[2]) < 1e-6);
-  down[1].forEach((v, k) => assert(Math.abs(v * v + up[1][k] ** 2 - 1) < 1e-4, 'the seam keeps its loudness'));
+  assert(Math.abs(rounds[i].at - rounds[i - 1].at - 83.96) < 1e-6, 'on the beat');
+  const down = rounds[i - 1].out[0].gain.log.slice(-2), up = rounds[i].out[0].gain.log.slice(0, 2);
+  assert(down[0][1] === 1 && down[1][1] === 0 && up[0][1] === 0 && up[1][1] === 1);
+  assert(Math.abs(down[0][2] - up[0][2]) < 1e-6 && Math.abs(down[1][2] - up[1][2]) < 1e-6, 'one goes as the other comes');
 }
 
 // Another track: the first one fades and stops for good.
-g.hoa_audio_music(2); await tick();
+g.hoa_audio_music(2, 80); await tick();
+timers.forEach(f => f());
+const last = sources().filter(s => s.buffer.duration > 1).slice(-1)[0];
+assert.equal(last.out[0].gain.log.length, 0, 'a track that ends by itself needs no fade');
 assert.equal(timers.length, 1);
 assert(rounds.slice(-1)[0].end <= clock + 1.5);
-g.hoa_audio_music(-1); await tick();
+g.hoa_audio_music(-1, 0); await tick();
 assert.equal(timers.length, 0, 'silence means nothing keeps running');
 
 // A hidden tab is silent, and comes back.

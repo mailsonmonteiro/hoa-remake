@@ -45,29 +45,29 @@ pub struct Def {
 
 sounds! {
     // what          file            vol   rate  vary  gap   voices
-    SwordHit         "sword_hit"     0.62  1.00  0.08  0.06  3;
-    HeavyHit         "sword_hit"     0.90  0.78  0.06  0.08  2;
+    SwordHit         "sword_hit"     0.50  1.00  0.08  0.06  3;
+    HeavyHit         "sword_hit"     0.60  0.78  0.06  0.08  2;
     Stomp            "slam"          0.55  1.00  0.05  0.15  2;
     BowShot          "bow_shot"      0.32  1.00  0.08  0.06  3;
     ArrowHit         "arrow_hit"     0.32  1.00  0.10  0.06  3;
     MageCast         "magic_cast"    0.32  1.00  0.08  0.09  3;
     SummonerCast     "magic_cast"    0.30  1.22  0.06  0.12  2;
-    FireCast         "fire"          0.34  1.12  0.08  0.09  2;
-    FireHit          "fire"          0.42  0.86  0.06  0.09  3;
+    FireCast         "fire"          0.34  1.05  0.08  0.09  2;
+    FireHit          "fire_hit"      0.46  1.00  0.06  0.09  3;
     Curse            "curse"         0.34  1.00  0.05  0.15  2;
-    Thunder          "thunder"       0.75  1.00  0.05  0.05  3;
+    Thunder          "thunder"       0.70  1.00  0.05  0.05  3;
     SlimeHit         "slime_hit"     0.30  1.00  0.12  0.08  3;
     SlimeDeath       "slime_death"   0.36  1.00  0.12  0.06  4;
     BossAttack       "boss_attack"   0.65  1.00  0.05  0.20  2;
     BossSkill        "boss_attack"   0.50  0.80  0.04  0.30  2;
-    BossArrives      "wave_start"    0.90  0.75  0.00  1.00  1;
+    BossArrives      "boss_attack"   1.00  0.65  0.00  1.00  1;
     BossDeath        "boss_death"    1.00  1.00  0.00  0.50  1;
-    HeroPlaced       "hero_placed"   0.60  1.00  0.05  0.05  3;
+    HeroPlaced       "hero_placed"   0.60  0.92  0.05  0.05  3;
     HeroLost         "hero_lost"     0.60  1.00  0.05  0.15  2;
     CardPick         "card_pick"     0.50  1.00  0.05  0.03  3;
     CardDraw         "card_pick"     0.28  1.15  0.05  0.10  2;
     CardDiscard      "card_discard"  0.55  1.00  0.04  0.05  2;
-    Spell            "spell"         0.50  1.00  0.05  0.10  2;
+    Spell            "spell"         0.50  1.22  0.05  0.10  2;
     Click            "button"        0.45  1.00  0.03  0.03  3;
     Arcana           "arcana"        0.42  1.00  0.05  0.10  3;
     LevelUp          "level_up"      0.55  1.00  0.03  0.10  2;
@@ -234,12 +234,12 @@ impl Player {
         if track != self.track {
             self.track = track;
             // A boss without its own track keeps the battle's.
-            let find = |t: Track| FILES.iter().position(|(n, _)| *n == t.file());
+            let find = |t: Track| FILES.iter().position(|(n, _)| n.split('-').next() == Some(t.file()));
             let file = track.and_then(|t| find(t).or_else(|| if t == Track::Menu { None } else { find(Track::Battle) }));
             if self.log {
                 println!("{now:8.2}  music {track:?}  {}", file.map_or("(no file)", |f| FILES[f].0));
             }
-            host::music(file);
+            host::music(file, file.and_then(|f| FILES[f].0.rsplit_once('-')?.1.parse().ok()).unwrap_or(0.0) / 1000.0);
         }
         if quiet != self.quiet {
             self.quiet = quiet;
@@ -287,7 +287,8 @@ mod host {
     unsafe extern "C" {
         fn hoa_audio_add(id: u32, ptr: *const u8, len: u32);
         fn hoa_audio_sfx(id: u32, vol: f32, rate: f32, pan: f32, voices: u32);
-        fn hoa_audio_music(id: i32);
+        /// `every`: seconds from the start of one round to the next.
+        fn hoa_audio_music(id: i32, every: f32);
         fn hoa_audio_quiet(on: u32);
         fn hoa_audio_set(music: f32, effects: f32, muted: u32);
         /// 0 music, 1 effects, 2 muted; below 0 when nothing is remembered.
@@ -304,8 +305,8 @@ mod host {
     pub fn sfx(id: usize, s: Shot, voices: u32) {
         unsafe { hoa_audio_sfx(id as u32, s.vol, s.rate, s.pan, voices) }
     }
-    pub fn music(id: Option<usize>) {
-        unsafe { hoa_audio_music(id.map_or(-1, |i| i as i32)) }
+    pub fn music(id: Option<usize>, every: f32) {
+        unsafe { hoa_audio_music(id.map_or(-1, |i| i as i32), every) }
     }
     pub fn quiet(on: bool) {
         unsafe { hoa_audio_quiet(on as u32) }
@@ -327,7 +328,7 @@ mod host {
     use super::{Settings, Shot};
     pub fn add(_: usize, _: &'static [u8]) {}
     pub fn sfx(_: usize, _: Shot, _: u32) {}
-    pub fn music(_: Option<usize>) {}
+    pub fn music(_: Option<usize>, _: f32) {}
     pub fn quiet(_: bool) {}
     pub fn set_settings(_: Settings) {}
     pub fn load_settings() -> Settings {

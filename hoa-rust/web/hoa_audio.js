@@ -5,7 +5,6 @@
 (function () {
   const KEY = 'hoa-sound';
   const FADE = 1.2;   // seconds to change from one track to the next
-  const SEAM = 2.5;   // seconds a track overlaps itself where it loops
   const MAX_SOUNDS = 24;
   const MASTER = 1.8;  // both sliders at the top
 
@@ -63,27 +62,31 @@
 
   // ---------------------------------------------------------------- music
 
-  // One track, playing round and round. Each round starts while the last one
-  // is still fading out, so a file that doesn't loop by itself still does.
-  function loop(id, buffer) {
+  // One track, playing round and round, a new round every `every` seconds.
+  // A file a little longer than that is a true loop with its start repeated
+  // at the end: the rounds cross over there. A file much longer ends by
+  // itself, and the next round starts over its last notes.
+  function loop(id, buffer, every) {
+    if (!(every > 1 && every <= buffer.duration)) every = buffer.duration;
     const out = ctx.createGain();
     out.connect(musicBus);
     out.gain.value = 0;
-    const seam = Math.min(SEAM, buffer.duration / 4);
+    const extra = buffer.duration - every, seam = extra > 0.005 && extra < 0.5 ? extra : 0;
     const rounds = [];
     let next = ctx.currentTime + 0.05, first = true;
     function round() {
       const src = ctx.createBufferSource(), g = ctx.createGain();
       src.buffer = buffer;
       src.connect(g); g.connect(out);
-      const end = next + buffer.duration;
-      if (first) g.gain.setValueAtTime(1, next);
-      else curve(g.gain, next, seam, true);
-      curve(g.gain, end - seam, seam, false);
+      if (seam) {
+        if (!first) { g.gain.setValueAtTime(0, next); g.gain.linearRampToValueAtTime(1, next + seam); }
+        g.gain.setValueAtTime(1, next + every);
+        g.gain.linearRampToValueAtTime(0, next + every + seam);
+      }
       src.start(next);
       src.onended = () => { g.disconnect(); rounds.splice(rounds.indexOf(src), 1); };
       rounds.push(src);
-      next = end - seam;
+      next += every;
       first = false;
     }
     round();
@@ -101,20 +104,13 @@
     };
   }
 
-  // Equal power: the sum stays as loud all through the seam.
-  function curve(param, at, secs, up) {
-    const v = new Float32Array(33);
-    for (let i = 0; i < 33; i++) v[i] = (up ? Math.sin : Math.cos)(i / 32 * Math.PI / 2);
-    param.setValueCurveAtTime(v, at, secs);
-  }
-
-  function music(id) {
+  function music(id, every) {
     track = id;
     if (player && player.id !== id) { player.stop(); player = null; }
     // A decoded track takes about 30 MB, so only the one in use is kept.
     files.forEach((f, i) => { if (i !== id && f.buffer && f.buffer.duration > 20) f.buffer = null; });
     if (id < 0 || player) return;
-    decode(id).then(b => { if (track === id && !player) player = loop(id, b); }, () => {});
+    decode(id).then(b => { if (track === id && !player) player = loop(id, b, every); }, () => {});
   }
 
   // --------------------------------------------------------------- sounds

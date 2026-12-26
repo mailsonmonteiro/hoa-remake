@@ -12,6 +12,10 @@ which sound:
      "music_menu": {"src": "tavern.ogg", "from": 0.4, "to": 82.0}}
 
 Optional: "from"/"to" (seconds), "fade" (fade-out, seconds), "gain" (dB on top).
+Music goes round and round, and its file name ends in how often, in
+milliseconds (music_menu-61714.mp3). Say how the raw file joins up:
+    "loop": 2.0      a loop someone faded out over its last 2 s: the fade is undone
+    "overlap": 2.0   not a loop: the next round starts 2 s before the end
 A sound is cut to start right on its first audible moment, so it lands with
 the picture, then levelled so all sounds are about as loud as each other; the
 mix itself is in src/audio.rs. Everything becomes MP3, which every browser
@@ -74,7 +78,15 @@ def main():
         music = name.startswith("music_")
         x = read(src / p["src"], 2 if music else 1)
         x = x[int(p.get("from", 0) * RATE):int(p["to"] * RATE) if "to" in p else None]
+        stem = name
         if music:
+            around = len(x) - int(p.get("overlap", 0) * RATE)
+            if "loop" in p:
+                n = int(p["loop"] * RATE)
+                x[-n:] /= np.maximum(np.linspace(1, 0, n), 0.08)[:, None]
+                # 40 ms of the start again, for the join to cross over.
+                x = np.concatenate([x, x[:int(0.04 * RATE)]])
+            stem = f"{name}-{around * 1000 // RATE}"
             x = level(x, MUSIC_DB, 10.0, p.get("gain", 0))
         else:
             quiet = np.abs(x).max() * 10 ** (-34 / 20)
@@ -83,7 +95,7 @@ def main():
             x = level(x, SOUND_DB, 0.12, p.get("gain", 0))
             fade(x, 0.0015, False)
             fade(x, p.get("fade", min(0.08, len(x) / RATE / 4)), True)
-        f = out / f"{name}.mp3"
+        f = out / f"{stem}.mp3"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", str(x.shape[1]), "-ar", str(RATE), "-i", "-",
                         "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "96k" if music else "80k", str(f)],
                        input=x.astype("<f4").tobytes(), check=True)
