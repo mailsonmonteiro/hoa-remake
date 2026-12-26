@@ -36,7 +36,7 @@ import generate_heroes as gh  # noqa: E402  (same folder; key handling, upload, 
 
 DEFAULT_SPEC = os.path.join(HERE, "tiles.json")
 DEFAULT_ORIGINALS = os.path.join(os.path.dirname(HERE), "originals-2021", "images")
-KINDS = ("map", "ground", "texture", "prop")
+KINDS = ("map", "ground", "texture", "prop", "prop_set")
 SCAN_WORDS = ["mapa", "map", "fase", "tile", "tileset", "chao", "chão", "grama", "grass", "rio",
               "river", "lago", "lake", "ponte", "bridge", "arvore", "árvore", "tree", "pedra",
               "rock", "poste", "lamp", "obelisco", "cenario", "cenário", "background", "bg",
@@ -132,6 +132,33 @@ def write_png(path, w, h, rows):
         f.write(chunk(b"IEND", b""))
 
 
+def montage_png(src, dest, boxes, scale=4, gap=16):
+    """Several crops of one file side by side, each scaled up by `scale` (nearest pixel), on a clear background."""
+    w, h, rows = read_png(src)
+    tiles = []
+    for box in boxes:
+        x, y, cw, ch = box
+        if x < 0 or y < 0 or x + cw > w or y + ch > h:
+            raise ValueError("crop %s is outside %s (%dx%d)" % (box, src, w, h))
+        big = []
+        for r in rows[y:y + ch]:
+            line = bytearray()
+            for px in range(x, x + cw):
+                line += bytes(r[px * 4:px * 4 + 4]) * scale
+            big.extend([line] * scale)
+        tiles.append((cw * scale, ch * scale, big))
+    out_w = sum(t[0] for t in tiles) + gap * (len(tiles) + 1)
+    out_h = max(t[1] for t in tiles) + gap * 2
+    canvas = [bytearray(out_w * 4) for _ in range(out_h)]
+    cx = gap
+    for tw, th, big in tiles:
+        top = gap + (out_h - 2 * gap - th)  # bottoms lined up
+        for j, line in enumerate(big):
+            canvas[top + j][cx * 4:(cx + tw) * 4] = line
+        cx += tw + gap
+    write_png(dest, out_w, out_h, canvas)
+
+
 def crop_png(src, dest, box):
     x, y, cw, ch = box
     w, h, rows = read_png(src)
@@ -161,6 +188,11 @@ def build_prompt(spec, item, model):
             parts.append("Transparent background, the object fully cut out with clean edges.")
         else:
             parts.append("Plain flat pure white background (#ffffff), nothing else behind the object.")
+    elif item["kind"] == "prop_set":
+        if gh.MODELS[model]["transparent"]:
+            parts.append("Transparent background, every object fully cut out with clean edges. No contact shadows under them either, whatever the style notes say: the game adds them.")
+        else:
+            parts.append("Plain flat pure white background (#ffffff) behind every object, nothing else. No contact shadows under them either, whatever the style notes say: the game adds them.")
     return "\n\n".join(parts)
 
 
@@ -170,7 +202,7 @@ def build_payload(model, item, prompt, image_urls, resolution):
     if model != "nano-banana" and resolution:
         payload["resolution"] = resolution
     if gh.MODELS[model]["transparent"]:
-        payload["background"] = "transparent" if item["kind"] == "prop" else "opaque"
+        payload["background"] = "transparent" if item["kind"] in ("prop", "prop_set") else "opaque"
     return payload
 
 
@@ -332,8 +364,12 @@ def main():
     print("Estimated cost: about US$%.2f (WaveSpeed's listed prices on Dec 16, 2026)." % total)
     for i in items:
         crop = i["source"].get("crop")
+        crops = i["source"].get("crops")
+        where = " crop %s" % crop if crop else (" %d crops side by side" % len(crops) if crops else "")
         print("  - %s [%s, %s]: %s%s" % (i["name"], i["kind"], i.get("aspect_ratio", "1:1"),
-                                         source_path(i, originals), " crop %s" % crop if crop else ""))
+                                         source_path(i, originals), where))
+        if i.get("reference_note"):
+            print("    note: %s" % i["reference_note"])
 
     if args.dry_run:
         print("\nPrompt for %s, as it would be sent:\n" % items[0]["name"])
@@ -373,7 +409,9 @@ def main():
         try:
             src = source_path(i, originals)
             ref = os.path.join(ref_dir, "%s_reference.png" % i["id"])
-            if i["source"].get("crop"):
+            if i["source"].get("crops"):
+                montage_png(src, ref, i["source"]["crops"])
+            elif i["source"].get("crop"):
                 crop_png(src, ref, i["source"]["crop"])
             else:
                 with open(src, "rb") as fin, open(ref, "wb") as fout:

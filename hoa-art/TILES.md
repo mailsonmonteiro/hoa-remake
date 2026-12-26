@@ -68,9 +68,34 @@ cd hoa-art && python3 generate_tiles.py --items map_fase1_ground --variants 1 \
 
 The first line drops the uncommitted colour change from the Dec 17 probe, which this version already contains word for word. The second meadow probe goes in as the style reference, with a note to take only its colours and ignore its props and left-edge strip. The three summoning spots are painted as glowing Arcana wells (blue pool, carved rim with golden runes, small crystals), kept flat so a hero can stand on them; the game adds the moving light on top. After each map or ground image, the script now prints `check: possible strip: ...` if it finds a straight band along an edge.
 
+## Prop sets: trees, boulders and rocks, other props
+
+The game's trees, rocks, bushes and cabin are drawn by code today. These three items replace them with cut-out art in the style of the 2021 props, one sheet per set, so a set costs one image:
+
+| Item | Sheet | Objects, in reading order |
+|---|---|---|
+| `prop_set_trees` | 3:2, two rows of three | three round trees, two apple trees, one young tree |
+| `prop_set_rocks` | 3:2, two rows of three | large boulder, boulder, mossy boulder, small rock, flat stone, smaller rock |
+| `prop_set_misc` | 1:1, three rows of three | log, stump, signpost, bush, wide bush, berry bush, flower clump, grass tuft, cabin |
+
+The reference is built at run time from crops of the 2021 map (`source.crops`, placed side by side and scaled up 4x), so no original art is stored in this repo. These crops are a first choice: they may be swapped for pieces from the bought asset packs (only where the licence allows it) or from projeto2.ai.
+
+`prop_set_all` puts all 21 objects of the three sets in one sheet, so they share one style (his ask, Dec 26). One probe (paid, about US$0.04 with 2 references):
+
+```
+cd ~/Developing/hoa && git pull
+cd hoa-art && python3 generate_tiles.py --items prop_set_all --dry-run
+python3 generate_tiles.py --items prop_set_all --variants 1 \
+  --style-ref ../hoa-rust/assets/fase1_ground.png
+```
+
+The style reference is the approved Fase 1 ground, so the props match the map they stand on.
+
+Into the game (free, local): `cd ../hoa-rust && python3 -I tools/import_props.py ../hoa-art/output/tiles/<stamp>/prop_set_all_v1.png --set prop_set_all`. It finds each object, names it from `cut_names`, scales it to its size on the map (round trees about 57 game px tall, as in the 2021 map), saves `assets/props/*.png` and writes `src/prop_art.rs`. If it finds a different number of objects than names, it saves nothing and lists what it found. Any kind with no picture keeps the painted sprite.
+
 ## Options worth knowing
 
-- `--items a,b` picks items; `--kind map|ground|texture|prop` and `--remake-only` filter.
+- `--items a,b` picks items; `--kind map|ground|texture|prop|prop_set` and `--remake-only` filter.
 - `--style-ref path.png` adds an approved image (for example the new Warrior or the first approved map) as a style reference, so everything looks like one set. Each reference adds about US$0.002.
 - `--resolution 2k` (about US$0.055 per image) for the final maps; 1k is enough to judge a probe.
 - `--scan "<Graficos Finais folder>"` lists likely map, ground and prop files from the 2023 version (free). Download the OneDrive folder first.

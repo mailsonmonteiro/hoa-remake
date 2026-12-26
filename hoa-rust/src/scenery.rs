@@ -1,10 +1,13 @@
 //! The Fase 1 scenery: the painted ground (Nano Banana, ground only) and the
 //! trees, rocks and cabin standing on the 29 prop rectangles of map.rs.
 //!
-//! Props are small sprites painted once in code when the game starts, so they
-//! can sway, fade and be sorted with the units like real sprites. When prop
-//! art is generated later, a sprite here is swapped for a texture and nothing
-//! else changes. None of this touches the collision map.
+//! Props are sprites, so they can sway, fade and be sorted with the units.
+//! Cut-out prop pictures listed in src/prop_art.rs (written by
+//! tools/import_props.py) are used first; any kind with no picture falls back
+//! to the sprites painted here in code. None of this touches the collision map.
+
+#[path = "prop_art.rs"]
+mod prop_art;
 
 use crate::map::*;
 use crate::rng::Rng;
@@ -22,7 +25,11 @@ pub enum PropKind {
     Pine,
     Bush,
     Rock,
+    /// Fallen logs and stumps, used in some rock spots when there is art.
+    Log,
     Cabin,
+    /// Art with no place on the Fase 1 map yet (signposts, flowers, bare trees).
+    Other,
 }
 
 impl PropKind {
@@ -32,9 +39,39 @@ impl PropKind {
             PropKind::Oak => 0.035,
             PropKind::Pine => 0.025,
             PropKind::Bush => 0.045,
-            PropKind::Rock | PropKind::Cabin => 0.0,
+            PropKind::Rock | PropKind::Log | PropKind::Cabin | PropKind::Other => 0.0,
         }
     }
+}
+
+/// The kind a prop picture stands for, from the start of its name.
+pub fn kind_from_name(name: &str) -> PropKind {
+    match name.split('_').next().unwrap_or("") {
+        "tree" | "apple" | "oak" => PropKind::Oak,
+        "pine" => PropKind::Pine,
+        "bush" | "shrub" => PropKind::Bush,
+        "rock" | "boulder" | "stone" => PropKind::Rock,
+        "log" | "stump" => PropKind::Log,
+        "cabin" => PropKind::Cabin,
+        _ => PropKind::Other,
+    }
+}
+
+/// Which sprites can stand for each kind: pictures when there are any,
+/// otherwise the painted ones.
+struct Pools {
+    oak: Vec<usize>,
+    pine: Vec<usize>,
+    bush: Vec<usize>,
+    rock: Vec<usize>,
+    log: Vec<usize>,
+    cabin: usize,
+    /// True when the trees come from pictures: the original map has no pines,
+    /// so pine spots get round trees too unless there is pine art.
+    art_trees: bool,
+    pine_art: bool,
+    /// Spacing of props inside a blocked rectangle, in game pixels.
+    step: f32,
 }
 
 pub struct Sprite {
@@ -82,8 +119,8 @@ impl Scenery {
             None => water_from_rects(obstacles),
         };
         let soft = soft_dot();
-        let sprites = make_sprites();
-        let (props, chimney) = place_props(obstacles);
+        let (sprites, pools, cabin_chimney) = make_sprites();
+        let (props, chimney) = place_props(obstacles, &pools, cabin_chimney);
         Scenery { ground, soft, sprites, props, water, chimney }
     }
 
@@ -517,10 +554,13 @@ fn paint_cabin() -> (Sprite, Vec2) {
     (Sprite { tex: c.texture(), size, pivot: foot, shadow: vec2(36.0, 9.0) }, chimney)
 }
 
-/// Sprite indices: 0-2 oaks, 3-4 pines, 5-6 bushes, 7-8 rocks, 9 cabin.
-fn make_sprites() -> Vec<Sprite> {
+/// The painted sprites, then the pictures from prop_art.rs, and for each
+/// kind the sprites to pick from. Also the cabin's chimney top, relative to
+/// its foot (None: no smoke).
+fn make_sprites() -> (Vec<Sprite>, Pools, Option<Vec2>) {
+    // Painted: 0-2 oaks, 3-4 pines, 5-6 bushes, 7-8 rocks, 9 cabin.
     let mut v = vec![paint_oak(16.0, 11), paint_oak(17.0, 12), paint_oak(15.0, 13)];
-    let (cabin, _) = paint_cabin();
+    let (cabin, painted_chimney) = paint_cabin();
     v.push(paint_pine(15.0, 21));
     v.push(paint_pine(14.0, 22));
     v.push(paint_bush(12.0, 31));
@@ -528,12 +568,83 @@ fn make_sprites() -> Vec<Sprite> {
     v.push(paint_rock(11.0, 41));
     v.push(paint_rock(10.0, 42));
     v.push(cabin);
-    v
+    let mut pools = Pools {
+        oak: vec![0, 1, 2],
+        pine: vec![3, 4],
+        bush: vec![5, 6],
+        rock: vec![7, 8],
+        log: Vec::new(),
+        cabin: 9,
+        art_trees: false,
+        pine_art: false,
+        step: 26.0,
+    };
+    let mut chimney = Some(painted_chimney);
+    let (mut oak, mut pine, mut bush, mut rock, mut log) = (vec![], vec![], vec![], vec![], vec![]);
+    let mut tree_w = Vec::new();
+    for def in prop_art::PROP_ART {
+        let Some((sprite, png_scale)) = art_sprite(def) else { continue };
+        let idx = v.len();
+        match kind_from_name(def.name) {
+            PropKind::Oak => {
+                tree_w.push(sprite.size.x);
+                oak.push(idx);
+            }
+            PropKind::Pine => pine.push(idx),
+            PropKind::Bush => bush.push(idx),
+            PropKind::Rock => rock.push(idx),
+            PropKind::Log => log.push(idx),
+            PropKind::Cabin => {
+                pools.cabin = idx;
+                chimney = def.chimney.map(|c| vec2(c[0], c[1]) * png_scale - sprite.pivot);
+            }
+            PropKind::Other => {}
+        }
+        v.push(sprite);
+    }
+    if !oak.is_empty() {
+        pools.art_trees = true;
+        pools.oak = oak;
+        // Bigger trees stand further apart, as in the original woods.
+        let avg = tree_w.iter().sum::<f32>() / tree_w.len() as f32;
+        pools.step = (avg * 0.72).clamp(26.0, 44.0);
+    }
+    if !pine.is_empty() {
+        pools.pine_art = true;
+        pools.pine = pine;
+    }
+    if !bush.is_empty() {
+        pools.bush = bush;
+    }
+    if !rock.is_empty() {
+        pools.rock = rock;
+    }
+    pools.log = log;
+    (v, pools, chimney)
+}
+
+/// A prop picture as a sprite, and how many game pixels one PNG pixel is.
+fn art_sprite(def: &prop_art::PropArtDef) -> Option<(Sprite, f32)> {
+    let img = Image::from_file_with_format(def.png, Some(ImageFormat::Png)).ok()?;
+    if img.width == 0 || img.height == 0 || def.draw_height <= 0.0 {
+        return None;
+    }
+    let k = def.draw_height / img.height as f32;
+    let size = vec2(img.width as f32 * k, def.draw_height);
+    let pivot = vec2(def.foot[0], def.foot[1]) * k;
+    let tex = Texture2D::from_image(&img);
+    tex.set_filter(FilterMode::Linear);
+    let shadow = vec2(size.x * 0.40, (size.x * 0.12).max(2.0));
+    Some((Sprite { tex, size, pivot, shadow }, k))
 }
 
 const CABIN_RECT: (f32, f32, f32, f32) = (688.0, 80.0, 112.0, 80.0);
 
-fn place_props(obstacles: &[Obstacle]) -> (Vec<Prop>, Option<Vec2>) {
+fn pick(pool: &[usize], rng: &mut Rng) -> usize {
+    pool[rng.below(pool.len())]
+}
+
+fn place_props(obstacles: &[Obstacle], pools: &Pools, cabin_chimney: Option<Vec2>) -> (Vec<Prop>, Option<Vec2>) {
     let mut rng = Rng::new(0xF15E_0001);
     let mut props: Vec<Prop> = Vec::new();
     let mut chimney = None;
@@ -548,16 +659,18 @@ fn place_props(obstacles: &[Obstacle]) -> (Vec<Prop>, Option<Vec2>) {
             speed: rng.range(1.6, 2.4),
         });
     };
+    let step = pools.step;
+    let min_gap = step * 0.5;
     for o in obstacles.iter().filter(|o| o.kind == ObstacleKind::Prop) {
         let r = o.rect;
         if (r.x, r.y, r.w, r.h) == CABIN_RECT {
             let foot = vec2(r.x + r.w * 0.45, r.y + r.h - 10.0);
-            chimney = Some(foot + paint_cabin_chimney());
-            add(&mut props, PropKind::Cabin, 9, foot, 1.0, &mut rng);
-            add(&mut props, PropKind::Bush, 5, vec2(r.x + r.w - 10.0, r.y + r.h - 6.0), 0.9, &mut rng);
+            chimney = cabin_chimney.map(|c| foot + c);
+            add(&mut props, PropKind::Cabin, pools.cabin, foot, 1.0, &mut rng);
+            let b = pick(&pools.bush, &mut rng);
+            add(&mut props, PropKind::Bush, b, vec2(r.x + r.w - 10.0, r.y + r.h - 6.0), 0.9, &mut rng);
             continue;
         }
-        let step = 26.0;
         let nx = ((r.w / step).round() as i32).max(1);
         let ny = ((r.h / step).round() as i32).max(1);
         let small = r.w.min(r.h) < 24.0;
@@ -568,17 +681,26 @@ fn place_props(obstacles: &[Obstacle]) -> (Vec<Prop>, Option<Vec2>) {
                 let x = r.x + (i as f32 + 0.5) * cw + rng.range(-3.0, 3.0);
                 let y = (r.y + (j as f32 + 0.75) * ch + rng.range(-2.0, 2.0)).min(r.y + r.h - 2.0);
                 let foot = vec2(x, y);
-                if props.iter().any(|p| p.foot.distance(foot) < 13.0) {
+                if props.iter().any(|p| p.foot.distance(foot) < min_gap) {
                     continue;
                 }
+                let rock_or_log = |rng: &mut Rng| {
+                    if !pools.log.is_empty() && rng.chance(0.3) {
+                        (PropKind::Log, pick(&pools.log, rng))
+                    } else {
+                        (PropKind::Rock, pick(&pools.rock, rng))
+                    }
+                };
                 let (kind, sprite) = if small {
-                    if rng.chance(0.3) { (PropKind::Rock, 7 + rng.below(2)) } else { (PropKind::Bush, 5 + rng.below(2)) }
+                    if rng.chance(0.3) { rock_or_log(&mut rng) } else { (PropKind::Bush, pick(&pools.bush, &mut rng)) }
                 } else {
                     match rng.below(10) {
-                        0 | 1 => (PropKind::Rock, 7 + rng.below(2)),
-                        2 | 3 => (PropKind::Pine, 3 + rng.below(2)),
-                        4 => (PropKind::Bush, 5 + rng.below(2)),
-                        _ => (PropKind::Oak, rng.below(3)),
+                        0 | 1 => rock_or_log(&mut rng),
+                        2 | 3 if !pools.art_trees || pools.pine_art => {
+                            (PropKind::Pine, pick(&pools.pine, &mut rng))
+                        }
+                        4 => (PropKind::Bush, pick(&pools.bush, &mut rng)),
+                        _ => (PropKind::Oak, pick(&pools.oak, &mut rng)),
                     }
                 };
                 let scale = if small { rng.range(0.75, 0.9) } else { rng.range(0.88, 1.12) };
@@ -588,10 +710,6 @@ fn place_props(obstacles: &[Obstacle]) -> (Vec<Prop>, Option<Vec2>) {
     }
     props.sort_by(|a, b| a.foot.y.total_cmp(&b.foot.y));
     (props, chimney)
-}
-
-fn paint_cabin_chimney() -> Vec2 {
-    vec2(54.0, 6.0) - vec2(39.0, 62.0)
 }
 
 impl Prop {
