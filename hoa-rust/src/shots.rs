@@ -9,7 +9,8 @@ use crate::stages;
 use crate::{App, Screen};
 use macroquad::prelude::*;
 
-pub const NAMES: [&str; 31] = [
+pub const NAMES: [&str; 43] = [
+    "title", "help", "ready", "battle", "battle_spell", "pause", "pause_field", "deck", "deck_long", "clear", "lose", "results_lost",
     "evolved_0", "evolved_1", "evolved_2", "evolved_3", "evolved_4", "evolved_5", "evolved_6", "evolved_7",
     "level_hero", "level_summoner", "evolve", "discard",
     "maiden", "prize", "prize_rune", "boss_artifact", "maiden_later", "stops_a", "stops_b", "trainer", "centaur", "mage",
@@ -161,6 +162,21 @@ fn boss(run: &mut Run, stage: usize) {
     }
 }
 
+/// Where the pointer is in a picture, when that shows something.
+pub fn mouse(name: &str) -> Option<Vec2> {
+    match name {
+        "title" => Some(vec2(300.0, 580.0)),
+        "battle" => Some(vec2(180.0, 600.0)),
+        "battle_spell" => Some(vec2(560.0, 600.0)),
+        "pause" => Some(vec2(368.0, 238.0)),
+        "deck" => Some(vec2(200.0, 170.0)),
+        "stops_a" => Some(vec2(660.0, 400.0)),
+        "prize" => Some(vec2(330.0, 160.0)),
+        "level_hero" => Some(vec2(200.0, 80.0)),
+        _ => None,
+    }
+}
+
 /// Each base hero beside its evolved form in a fight, `step` tenths of a
 /// second after the first blows start.
 fn evolved(run: &mut Run, step: usize) {
@@ -214,6 +230,9 @@ pub fn setup(app: &mut App, name: &str) {
     app.paused = !name.starts_with("evolved_");
     app.selected_card = None;
     app.selected_hero = None;
+    app.board = false;
+    app.help = name == "help";
+    app.deck_open = name.starts_with("deck");
     if let Some(id) = name.strip_prefix("land_") {
         return land(app, id, false);
     }
@@ -221,6 +240,53 @@ pub fn setup(app: &mut App, name: &str) {
         return land(app, id, true);
     }
     match name {
+        "title" | "help" => app.screen = Screen::Title,
+        "ready" => {
+            skip_to_stage(&mut run, 0);
+            app.paused = false;
+        }
+        "battle" | "battle_spell" | "pause" | "pause_field" | "clear" | "lose" => {
+            skip_to_stage(&mut run, 2);
+            run.crystals = 145;
+            let b = run.battle.as_mut().unwrap();
+            b.arcana = 420;
+            for (x, y) in [(171.0, 175.0), (240.0, 130.0), (250.0, 200.0)] {
+                if let Some(i) = b.hand.iter().position(|c| c.kind.is_fighter()) {
+                    let _ = b.play_card(i, vec2(x, y));
+                }
+            }
+            b.start();
+            (0..1500).for_each(|_| b.update(1.0 / 60.0));
+            b.arcana = 45;
+            b.hand = [CardKind::Archer, CardKind::Warrior, CardKind::Mage, CardKind::Cleric, CardKind::Hunter, CardKind::Curse, CardKind::Thunder].map(Card::new).to_vec();
+            b.hand[1].dmg_bonus = 10.0;
+            b.hand[1].runes = 2;
+            b.hand[6].charges = 2;
+            app.board = name == "pause";
+            app.fast = name == "battle_spell";
+            app.selected_card = (name == "battle_spell").then_some(4);
+            match name {
+                "clear" => b.outcome = Some(Outcome::Won),
+                "lose" => b.outcome = Some(Outcome::Lost),
+                _ => {}
+            }
+        }
+        "deck" | "deck_long" => {
+            skip_to_stage(&mut run, 1);
+            for k in [CardKind::Barbarian, CardKind::FireMage, CardKind::Hunter] {
+                run.deck.push(Card::new(k));
+            }
+            run.deck[0].runes = 1;
+            run.deck[2].runes = 6;
+            if name == "deck_long" {
+                (0..36).for_each(|i| run.deck.push(Card::new([CardKind::Archer, CardKind::Cure, CardKind::Mage][i % 3])));
+            }
+        }
+        "results_lost" => {
+            skip_to_stage(&mut run, 4);
+            run.result = Some(Outcome::Lost);
+            app.screen = Screen::Results;
+        }
         "maiden" => {}
         "prize" => {
             skip_to_stage(&mut run, 2);

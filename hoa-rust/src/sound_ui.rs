@@ -4,6 +4,7 @@
 
 use crate::audio::{Player, Settings, Sfx, play};
 use crate::draw::*;
+use crate::ui;
 use macroquad::prelude::*;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -94,17 +95,14 @@ impl SoundUi {
 
     pub fn draw(&self, s: Settings, battle: bool, mouse: Vec2) {
         for r in [speaker_rect(battle), slider_rect(battle)] {
-            draw_rectangle(r.x, r.y + 3.0, r.w, r.h, WOOD_DARK);
-            let hover = r.contains(mouse);
-            draw_rectangle(r.x, r.y, r.w, r.h, if hover { Color::new(0.62, 0.42, 0.22, 1.0) } else { Color::new(0.50, 0.33, 0.17, 1.0) });
-            draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, INK);
+            ui::frame(r, r.contains(mouse), false);
         }
         speaker(speaker_rect(battle), s.muted);
         let r = slider_rect(battle);
         for (i, k) in [0.65, 0.3, 0.5].into_iter().enumerate() {
             let x = r.x + 8.0 + i as f32 * 6.0;
-            draw_line(x, r.y + 6.0, x, r.y + 22.0, 2.0, PARCHMENT);
-            draw_rectangle(x - 2.5, r.y + 6.0 + 14.0 * k, 5.0, 4.0, GILT);
+            draw_line(x, r.y + 6.0, x, r.y + 22.0, 2.0, ui::TITLE);
+            draw_rectangle(x - 2.5, r.y + 6.0 + 14.0 * k, 5.0, 4.0, ui::RED);
         }
         if !self.open {
             return;
@@ -114,8 +112,7 @@ impl SoundUi {
             let t = track_rect(battle, b);
             let y = t.y + t.h / 2.0;
             text(name, t.x - 66.0, y + 5.0, 18.0, INK);
-            draw_rectangle(t.x, y - 3.0, t.w, 6.0, Color::new(0.75, 0.64, 0.46, 1.0));
-            draw_rectangle(t.x, y - 3.0, t.w * v, 6.0, if s.muted { WOOD } else { ARCANE });
+            ui::gauge(Rect::new(t.x - 4.0, y - 6.0, t.w + 8.0, 12.0), v, if s.muted { WOOD } else { ARCANE });
             draw_circle(t.x + t.w * v, y, 8.0, INK);
             draw_circle(t.x + t.w * v, y, 6.0, if self.drag == Some(b) { GILT } else { WHITE });
         }
@@ -124,11 +121,11 @@ impl SoundUi {
 
 fn speaker(r: Rect, muted: bool) {
     let c = vec2(r.x + 11.0, r.y + r.h / 2.0);
-    let col = if muted { Color::new(0.75, 0.70, 0.62, 1.0) } else { PARCHMENT };
+    let col = if muted { Color::new(0.60, 0.50, 0.38, 1.0) } else { ui::TITLE };
     draw_rectangle(c.x - 5.0, c.y - 3.5, 5.0, 7.0, col);
     draw_triangle(vec2(c.x - 3.0, c.y), vec2(c.x + 4.0, c.y - 8.0), vec2(c.x + 4.0, c.y + 8.0), col);
     if muted {
-        let red = Color::new(1.0, 0.42, 0.34, 1.0);
+        let red = ui::RED;
         draw_line(c.x + 6.5, c.y - 4.0, c.x + 13.5, c.y + 4.0, 2.5, red);
         draw_line(c.x + 6.5, c.y + 4.0, c.x + 13.5, c.y - 4.0, 2.5, red);
     } else {

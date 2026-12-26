@@ -130,12 +130,12 @@ impl CardKind {
     pub fn blurb(self) -> &'static str {
         match self {
             CardKind::Archer => "Homing arrows",
-            CardKind::Warrior => "Regenerates 1 HP/s",
+            CardKind::Warrior => "Regenerates 1\u{a0}HP/s",
             CardKind::Mage => "Magic strike",
-            CardKind::Cleric => "Stands on a well: +5 Arcana every 5 s",
+            CardKind::Cleric => "Stands on a well: +5 Arcana every 5\u{a0}s",
             CardKind::Thunder => "Free: 5 damage around, 3 uses",
             CardKind::Cure => "Restore up to 150 HP",
-            CardKind::Endurance => "+100 max HP, heals 1 HP/s",
+            CardKind::Endurance => "+100 max HP, heals 1\u{a0}HP/s",
             CardKind::Curse => "-1 damage. Its hits curse an area: +50% taken",
             CardKind::EagleEyes => "+30 range",
             CardKind::Hunter => "Play on an Archer: two arrows, 40% crit x1.5",

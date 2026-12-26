@@ -8,21 +8,21 @@ use crate::map::*;
 use crate::npc_art::*;
 use crate::progression::*;
 use crate::run::{Phase, Run, Ware};
+use crate::ui;
 use macroquad::prelude::*;
 
-const DIM: Color = Color::new(0.05, 0.04, 0.03, 0.60);
-const SOFT: Color = Color::new(0.9, 0.85, 0.75, 1.0);
-const NO: Color = Color::new(0.9, 0.5, 0.4, 1.0);
 
 /// What a screen wants to say in the toast line.
 pub type Say = Option<String>;
 
 pub fn frame(run: &mut Run, mouse: Vec2, click: bool, time: f32) -> Say {
-    draw_map();
-    draw_rectangle(0.0, FIELD_H, VIEW_W, VIEW_H - FIELD_H, WOOD_DARK);
-    if run.phase != Phase::Stops {
-        draw_rectangle(0.0, 0.0, VIEW_W, FIELD_H, DIM);
+    // The boxes stand on the map; every other screen is a page of his.
+    if run.phase == Phase::Stops {
+        draw_map();
+    } else {
+        ui::page();
     }
+    ui::bar(false);
     let say = match run.phase {
         Phase::Maiden => maiden(run, mouse, click),
         Phase::Prize | Phase::PactPrize => prize(run, mouse, click),
@@ -53,50 +53,86 @@ pub fn artifact_tips(list: &[Artifact], at: Vec2, r: f32, mouse: Vec2) {
     for (i, a) in list.iter().enumerate() {
         let c = at + vec2(i as f32 * (r * 2.0 + 7.0), 0.0);
         if c.distance(mouse) <= r + 2.0 {
-            let w = measure_text(a.text(), None, 16, 1.0).width.max(measure_text(a.name(), None, 18, 1.0).width) + 20.0;
-            let b = Rect::new((c.x - 10.0).min(VIEW_W - w - 6.0), c.y + r + 6.0, w, 46.0);
-            panel(b);
-            text(a.name(), b.x + 10.0, b.y + 19.0, 18.0, INK);
-            text(a.text(), b.x + 10.0, b.y + 37.0, 16.0, WOOD);
+            let w = ui::width(a.text(), 15.0).max(ui::bold_width(a.name(), 17.0)) + 28.0;
+            let b = Rect::new((c.x - 10.0).min(VIEW_W - w - 6.0), c.y + r + 6.0, w, 50.0);
+            ui::note(b, 1.0);
+            ui::bold(a.name(), b.x + 14.0, b.y + 21.0, 17.0, ui::TITLE);
+            text(a.text(), b.x + 14.0, b.y + 39.0, 15.0, INK);
         }
     }
 }
 
-fn crystals(run: &Run, x: f32, y: f32) {
-    gem(vec2(x, y - 7.0), 11.0, Color::new(0.6, 0.9, 1.0, 1.0));
-    text(&format!("{} crystals", run.crystals), x + 16.0, y, 24.0, PARCHMENT);
+/// What you can spend, in the corner of the bar.
+fn crystals(run: &Run) {
+    gem(vec2(27.0, 570.0), 12.0, Color::new(0.6, 0.9, 1.0, 1.0));
+    ui::bold(&run.crystals.to_string(), 45.0, 579.0, 26.0, INK);
+    text_c("crystals", 63.0, 602.0, 15.0, WOOD);
 }
 
-/// The deck. Returns the card clicked, if `usable` allows it.
+/// Words on the long slot of the bar, from `x0` to `x1`.
+fn on_bar(x0: f32, x1: f32, line: &str, size: f32, y: f32) {
+    let w = ui::width(line, size);
+    let size = if w > x1 - x0 { size * (x1 - x0) / w } else { size };
+    text_c(line, (x0 + x1) / 2.0, y, size, INK);
+}
+
+/// The deck, from `y0` down to the bar. Returns the card clicked, if `usable`
+/// allows it. Full cards when they fit in the room there is, short ones when not.
 fn deck_grid(run: &Run, mouse: Vec2, click: bool, y0: f32, usable: &dyn Fn(usize) -> bool, picking: bool) -> Option<usize> {
     let mut hit = None;
+    let mut over = None;
     let n = run.deck.len();
-    // More cards, smaller cards: 8 a row up to 24, then 10 a row.
-    let (cols, w, h, dx, dy) = if n <= 24 { (8, 90.0, 58.0, 97.0, 64.0) } else { (10, 73.0, 50.0, 77.5, 54.0) };
+    let room = 556.0 - y0;
+    let rows = n.div_ceil(10).max(1);
+    let (w, h, dy) = if rows as f32 * 97.0 <= room {
+        // Few cards leave room for bigger ones.
+        let w = if n <= 9 && room > 112.0 { 82.0 } else { 73.0 };
+        (w, w * ui::CARD.y / ui::CARD.x, w * ui::CARD.y / ui::CARD.x + 4.0)
+    } else {
+        (74.0, 50.0, (room / rows as f32).min(54.0))
+    };
+    let cols = if w > 80.0 { 9 } else { 10 };
+    let dx = 776.0 / cols as f32;
     for (d, card) in run.deck.iter().enumerate() {
-        let r = Rect::new(14.0 + (d % cols) as f32 * dx, y0 + (d / cols) as f32 * dy, w, h);
+        let r = Rect::new(12.0 + (dx - w) / 2.0 + (d % cols) as f32 * dx, y0 + (d / cols) as f32 * dy, w, h);
         let ok = !picking || usable(d);
-        let hover = picking && ok && r.contains(mouse);
-        draw_card(card, r, ok, hover);
-        if hover && click {
-            play(Sfx::CardPick);
-            hit = Some(d);
+        let hover = r.contains(mouse);
+        draw_card(card, r, ok, picking && ok && hover);
+        if hover {
+            over = Some((d, r));
+            if picking && ok && click {
+                play(Sfx::CardPick);
+                hit = Some(d);
+            }
         }
     }
+    if let Some((d, r)) = over {
+        ui::card_note(&run.deck[d], vec2(r.x + r.w / 2.0, r.y - 4.0));
+    }
     hit
+}
+
+/// The deck on a page of its own, opened from the pause board and the results.
+/// Returns true when it is closed.
+pub fn deck_page(run: &Run, mouse: Vec2, click: bool) -> bool {
+    ui::page();
+    ui::bar(false);
+    ui::title("Your deck", 400.0, 58.0, 34.0);
+    text_c(&format!("{} cards. Point at one to read it.", run.deck.len()), 400.0, 88.0, 17.0, WOOD);
+    crystals(run);
+    on_bar(170.0, 560.0, "Runes stay on a card for the whole run.", 16.0, 606.0);
+    let back = button(Rect::new(610.0, 582.0, 150.0, 40.0), "Back", mouse, click, true);
+    deck_grid(run, mouse, false, 108.0, &|_| true, false);
+    back || is_key_pressed(KeyCode::Escape)
 }
 
 /// A choice you can click: frame, icon, name, words. Returns true on click.
 fn choice(r: Rect, name: &str, words: &str, mouse: Vec2, click: bool, on: bool, chosen: bool, icon: impl FnOnce(Vec2)) -> bool {
     let hover = on && r.contains(mouse);
-    draw_rectangle(r.x + 3.0, r.y + 4.0, r.w, r.h, Color::new(0.0, 0.0, 0.0, 0.4));
-    draw_rectangle(r.x, r.y, r.w, r.h, WOOD);
-    draw_rectangle(r.x + 4.0, r.y + 4.0, r.w - 8.0, r.h - 8.0, if hover { Color::new(1.0, 0.94, 0.80, 1.0) } else { PARCHMENT });
-    let edge = if chosen || hover { GILT } else { INK };
-    draw_rectangle_lines(r.x, r.y, r.w, r.h, if chosen { 6.0 } else if hover { 4.0 } else { 2.0 }, edge);
+    ui::frame(r, hover, chosen);
     icon(vec2(r.x + r.w / 2.0, r.y + 50.0));
-    text_c(name, r.x + r.w / 2.0, r.y + 104.0, 20.0, INK);
-    text_wrap(words, r.x + r.w / 2.0, r.y + 124.0, r.w - 20.0, 16.0, WOOD, false);
+    ui::bold_fit(name, r.x + r.w / 2.0, r.y + 105.0, 19.0, r.w - 22.0, ui::TITLE);
+    text_wrap(words, r.x + r.w / 2.0, r.y + 124.0, r.w - 24.0, 15.5, INK, false);
     if !on {
         draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.1, 0.1, 0.1, 0.45));
     }
@@ -104,12 +140,6 @@ fn choice(r: Rect, name: &str, words: &str, mouse: Vec2, click: bool, on: bool, 
         play(Sfx::CardPick);
     }
     hover && click
-}
-
-pub fn draw_rune(tier: u8, c: Vec2, s: f32) {
-    let glow = if tier == 2 { Color::new(0.7, 0.4, 1.0, 0.35) } else { Color::new(0.4, 0.8, 1.0, 0.35) };
-    draw_circle(c.x, c.y, s + 8.0, glow);
-    gem(c, s, if tier == 2 { Color::new(0.8, 0.6, 1.0, 1.0) } else { Color::new(0.55, 0.9, 1.0, 1.0) });
 }
 
 /// What stands in the way of the next stage, as icons with counts.
@@ -125,21 +155,15 @@ fn monsters(plan: &StagePlan, x: f32, y: f32, size: f32, font: f32, col: Color) 
         if !k.is_boss() {
             let n = n.to_string();
             text(&n, x, y + font * 0.35, font, col);
-            x += measure_text(&n, None, font as u16, 1.0).width + 7.0;
+            x += ui::width(&n, font) + 7.0;
         }
     }
 }
 
 fn skulls(danger: u8, x: f32, y: f32) {
     for i in 0..3 {
-        let on = i < danger;
-        let c = vec2(x + i as f32 * 15.0, y);
-        let col = if on { Color::new(0.80, 0.22, 0.18, 1.0) } else { Color::new(0.55, 0.47, 0.36, 0.55) };
-        draw_circle(c.x, c.y, 5.5, col);
-        draw_rectangle(c.x - 3.0, c.y + 2.5, 6.0, 5.0, col);
-        for sx in [-1.0, 1.0] {
-            draw_circle(c.x + sx * 2.1, c.y, 1.5, PARCHMENT);
-        }
+        let on = if i < danger { WHITE } else { Color::new(0.30, 0.24, 0.18, 0.30) };
+        ui::sign("skull", vec2(x + i as f32 * 18.0, y), 16.0, on);
     }
 }
 
@@ -148,15 +172,15 @@ fn portrait(n: Npc) {
     let r = Rect::new(14.0, 58.0, 220.0, 212.0);
     panel(r);
     draw_npc(n, vec2(r.x + 110.0, r.y + 78.0), 38.0);
-    text_c(n.name(), r.x + 110.0, r.y + 146.0, 22.0, INK);
-    text_wrap(n.greeting(), r.x + 110.0, r.y + 164.0, 200.0, 15.0, WOOD, false);
+    ui::bold_c(n.name(), r.x + 110.0, r.y + 146.0, 21.0, ui::TITLE);
+    text_wrap(n.greeting(), r.x + 110.0, r.y + 164.0, 194.0, 15.0, INK, false);
 }
 
 // ---------------------------------------------------------------- maiden
 
 fn maiden(run: &mut Run, mouse: Vec2, click: bool) -> Say {
     let title = if run.stage == 0 { "Before the first stage" } else { "The boss is down" };
-    text_outline(title, 400.0, 40.0, 32.0, GILT);
+    ui::title(title, 400.0, 44.0, 28.0);
     portrait(Npc::Maiden);
     let mut take = None;
     for (i, p) in run.maiden_offer.iter().enumerate() {
@@ -170,11 +194,12 @@ fn maiden(run: &mut Run, mouse: Vec2, click: bool) -> Say {
     artifact_strip(&run.artifacts, strip_origin(run.phase), 13.0);
     panel(Rect::new(170.0, 322.0, 460.0, 116.0));
     draw_hero_icon(crate::battle::UnitKind::Summoner, vec2(225.0, 384.0), 26.0, vec2(0.0, 1.0), 0.0);
-    text("Your Summoner", 280.0, 350.0, 20.0, INK);
-    text(&format!("Health {}", m.summoner.hp as i32), 280.0, 376.0, 18.0, WOOD);
-    text(&format!("Damage {}  range {}", m.summoner.dmg as i32, m.summoner.range as i32), 280.0, 398.0, 18.0, WOOD);
-    text(&format!("Draws {} Arcana every 5 s", m.summoner_draw), 280.0, 420.0, 18.0, WOOD);
-    text_c("Pick one gift. She comes back after each boss.", 400.0, 590.0, 20.0, PARCHMENT);
+    ui::bold("Your Summoner", 280.0, 350.0, 19.0, ui::TITLE);
+    text(&format!("Health {}", m.summoner.hp as i32), 280.0, 376.0, 17.0, INK);
+    text(&format!("Damage {}  range {}", m.summoner.dmg as i32, m.summoner.range as i32), 280.0, 398.0, 17.0, INK);
+    text(&format!("Draws {} Arcana every 5\u{a0}s", m.summoner_draw), 280.0, 420.0, 17.0, INK);
+    crystals(run);
+    on_bar(170.0, 760.0, "Pick one gift. She comes back after each boss.", 19.0, 608.0);
     if let Some(i) = take {
         run.take_path(i);
     }
@@ -186,13 +211,7 @@ fn maiden(run: &mut Run, mouse: Vec2, click: bool) -> Say {
 fn prize(run: &mut Run, mouse: Vec2, click: bool) -> Say {
     let s = run.summary.clone();
     let extra = run.phase == Phase::PactPrize;
-    text_outline(
-        &if extra { "The witch keeps her word".to_string() } else { format!("Stage {} cleared", s.stage) },
-        400.0,
-        40.0,
-        32.0,
-        GILT,
-    );
+    ui::title(&if extra { "The witch keeps her word".to_string() } else { format!("Stage {} clear", s.stage) }, 400.0, 44.0, 28.0);
     // Crystals.
     panel(Rect::new(14.0, 58.0, 220.0, 212.0));
     let cap = if s.interest_capped { "Interest (at the cap)" } else { "Interest (20%)" };
@@ -202,19 +221,20 @@ fn prize(run: &mut Run, mouse: Vec2, click: bool) -> Say {
     }
     let step = if rows.len() > 4 { 22.0 } else { 24.0 };
     let right = |v: String, y: f32, size: f32| {
-        let m = measure_text(&v, None, size as u16, 1.0);
-        text(&v, 222.0 - m.width, y, size, INK);
+        ui::bold(&v, 220.0 - ui::bold_width(&v, size), y, size, INK);
     };
     for (i, (k, v)) in rows.iter().enumerate() {
         let y = 84.0 + i as f32 * step;
-        text(k, 24.0, y, 17.0, INK);
-        right(format!("+{v}"), y, 17.0);
+        text(k, 27.0, y, 16.0, INK);
+        right(format!("+{v}"), y, 16.0);
     }
-    draw_line(24.0, 184.0, 222.0, 184.0, 2.0, WOOD);
-    text("Crystals gained", 24.0, 206.0, 18.0, INK);
+    draw_line(27.0, 184.0, 220.0, 184.0, 1.5, WOOD);
+    ui::bold("Crystals gained", 27.0, 206.0, 17.0, ui::TITLE);
     right(format!("+{}", s.total), 206.0, 20.0);
-    text(&format!("{} kills, {} Arcana spent", s.kills, s.spent), 24.0, 232.0, 15.0, WOOD);
-    text(&format!("Score so far: {}", run.collected), 24.0, 252.0, 15.0, WOOD);
+    ui::sign("skull", vec2(35.0, 227.0), 16.0, WHITE);
+    text(&format!("{} kills, {} Arcana spent", s.kills, s.spent), 48.0, 232.0, 15.0, INK);
+    ui::sign("star", vec2(35.0, 248.0), 16.0, WHITE);
+    text(&format!("Score so far: {}", run.collected), 48.0, 253.0, 15.0, INK);
 
     let pending = run.pending_rune;
     let mut take = None;
@@ -234,8 +254,8 @@ fn prize(run: &mut Run, mouse: Vec2, click: bool) -> Say {
             _ => p.title(),
         };
         if choice(r, &name, &words, mouse, click, true, chosen, |c| match p {
-            Prize::Card(k) => draw_card_icon(*k, c, 26.0),
-            Prize::Rune { tier, .. } => draw_rune(*tier, c, if *tier == 2 { 26.0 } else { 21.0 }),
+            Prize::Card(k) => ui::card_icon(*k, c, 66.0),
+            Prize::Rune { tier, stat } => ui::rune(*tier, *stat, c, if *tier == 2 { 62.0 } else { 56.0 }),
             Prize::Artifact(a) => draw_artifact(*a, c, 28.0),
         }) {
             take = Some(i);
@@ -247,10 +267,10 @@ fn prize(run: &mut Run, mouse: Vec2, click: bool) -> Say {
         Some((tier, stat)) => format!("Pick a card for the {}", Prize::Rune { tier, stat }.title()),
         None => format!("Your deck ({} cards)", run.deck.len()),
     };
-    text(&header, 16.0, 328.0, 20.0, if pending.is_some() { GILT } else { PARCHMENT });
+    ui::bold(&header, 16.0, 328.0, 18.0, if pending.is_some() { ui::RED } else { ui::TITLE });
     let hit = deck_grid(run, mouse, click, 338.0, &|d| run.rune_fits(d), pending.is_some());
-    crystals(run, 28.0, 592.0);
-    text_c("Pick one prize", 400.0, 592.0, 20.0, PARCHMENT);
+    crystals(run);
+    on_bar(170.0, 580.0, if pending.is_some() { "Pick a card, or another prize" } else { "Pick one prize" }, 19.0, 608.0);
     let mut say = None;
     if let Some(d) = hit {
         let name = run.deck[d].kind.name();
@@ -265,30 +285,18 @@ fn prize(run: &mut Run, mouse: Vec2, click: bool) -> Say {
         if run.pending_rune.is_none() {
             say = Some(format!("You take the {}", p.title()));
         }
-    } else if button(Rect::new(660.0, 572.0, 126.0, 34.0), "Take nothing", mouse, click, true) {
+    } else if button(Rect::new(610.0, 582.0, 150.0, 40.0), "Take nothing", mouse, click, true) {
         run.skip_prize();
     }
     say
 }
 
-/// The picture on a card, without the card.
-fn draw_card_icon(k: CardKind, c: Vec2, s: f32) {
-    if k.is_hero() || k.is_evolution() {
-        draw_hero_icon(crate::battle::UnitKind::Hero(k), c, s, vec2(0.0, 1.0), 0.0);
-        if k.is_evolution() {
-            star(c + vec2(-s * 1.3, -s * 0.8), 8.0);
-        }
-    } else {
-        draw_spell(k, c, s * 1.2);
-    }
-}
-
 fn boss_artifact(run: &mut Run, mouse: Vec2, click: bool) -> Say {
     let boss = boss_of(run.stage - 1).map(|b| b.name()).unwrap_or("boss");
-    text_outline(&format!("The {boss} falls"), 400.0, 40.0, 34.0, GILT);
-    text_c("Take one thing it leaves behind", 400.0, 66.0, 19.0, SOFT);
+    ui::title(&format!("The {boss} falls"), 400.0, 48.0, 32.0);
+    text_c("Take one thing it leaves behind", 400.0, 76.0, 18.0, INK);
     if let Some(b) = boss_of(run.stage - 1) {
-        draw_monster(b, vec2(400.0, 122.0), 28.0, -0.05, false);
+        draw_monster(b, vec2(400.0, 126.0), 28.0, -0.05, false);
     }
     let mut take = None;
     for (i, a) in run.boss_choices().iter().enumerate() {
@@ -298,14 +306,14 @@ fn boss_artifact(run: &mut Run, mouse: Vec2, click: bool) -> Say {
         }
     }
     if !run.artifacts.is_empty() {
-        text("You have:", 24.0, 408.0, 17.0, SOFT);
+        text("You have:", 24.0, 408.0, 17.0, INK);
     }
     artifact_strip(&run.artifacts, vec2(114.0, 402.0), 13.0);
     artifact_tips(&run.artifacts, vec2(114.0, 402.0), 13.0, mouse);
-    crystals(run, 28.0, 592.0);
+    crystals(run);
     if let Some(i) = take {
         run.take_boss_artifact(Some(i));
-    } else if button(Rect::new(270.0, 568.0, 260.0, 40.0), &format!("Take {BOSS_SKIP_CRYSTALS} crystals instead"), mouse, click, true) {
+    } else if button(Rect::new(335.0, 582.0, 260.0, 40.0), &format!("Take {BOSS_SKIP_CRYSTALS} crystals instead"), mouse, click, true) {
         run.take_boss_artifact(None);
     }
     None
@@ -383,24 +391,20 @@ fn stops(run: &mut Run, mouse: Vec2, click: bool, time: f32) -> Say {
         let d = (tip - c).normalize_or_zero();
         let side = vec2(-d.y, d.x);
         let bob = d * (time * 3.0).sin() * 2.0;
-        let edge = if hover { GILT } else { WOOD };
-        for (g, col) in [(3.0, INK), (0.0, if hover { GILT } else { PARCHMENT })] {
+        for (g, col) in [(3.0, INK), (0.0, if hover { GILT } else { Color::new(0.90, 0.80, 0.56, 1.0) })] {
             draw_triangle(c + side * (44.0 + g), c - side * (44.0 + g), tip + bob + d * g, col);
         }
-        draw_rectangle(r.x + 4.0, r.y + 5.0, r.w, r.h, Color::new(0.0, 0.0, 0.0, 0.4));
-        draw_rectangle(r.x, r.y, r.w, r.h, edge);
-        draw_rectangle(r.x + 4.0, r.y + 4.0, r.w - 8.0, r.h - 8.0, if hover { Color::new(1.0, 0.94, 0.80, 1.0) } else { PARCHMENT });
-        draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, INK);
+        ui::frame(r, hover, false);
         // Everyone on this path, side by side.
         let k = route.npcs.len() as f32;
         for (j, n) in route.npcs.iter().enumerate() {
             let cx = r.x + r.w / 2.0 + (j as f32 - (k - 1.0) / 2.0) * 55.0;
             draw_npc(*n, vec2(cx, r.y + 36.0), 14.0);
-            text_c(n.name(), cx, r.y + 66.0, 13.0, INK);
+            ui::bold_c(n.name(), cx, r.y + 66.0, 13.0, ui::TITLE);
         }
         draw_line(r.x + 10.0, r.y + 74.0, r.x + r.w - 10.0, r.y + 74.0, 1.5, WOOD);
         monsters(&route.plan, r.x + 10.0, r.y + 97.0, 0.75, 14.0, INK);
-        skulls(route.danger, r.x + r.w / 2.0 - 15.0, r.y + 118.0);
+        skulls(route.danger, r.x + r.w / 2.0 - 18.0, r.y + 117.0);
         if hover {
             told = Some(route.npcs.iter().map(|n| format!("{}: {}", n.name(), n.trade())).collect::<Vec<_>>().join("   "));
             if click {
@@ -412,15 +416,15 @@ fn stops(run: &mut Run, mouse: Vec2, click: bool, time: f32) -> Say {
     // Top left: what you carry.
     if !run.artifacts.is_empty() {
         let w = run.artifacts.len() as f32 * 33.0 + 14.0;
-        draw_rectangle(4.0, 6.0, w, 40.0, Color::new(0.1, 0.07, 0.05, 0.55));
+        ui::note(Rect::new(4.0, 5.0, w, 42.0), 0.9);
     }
     artifact_strip(&run.artifacts, strip_origin(run.phase), 13.0);
 
-    crystals(run, 28.0, 592.0);
+    crystals(run);
     let boss = boss_of(run.stage).map(|b| format!(", the {}", b.name())).unwrap_or_default();
-    text_c(&format!("Where to? Next is stage {} of {}: {}{boss}", run.stage + 1, run.stages(), run.maps[run.stage].name), 480.0, 574.0, 21.0, PARCHMENT);
+    ui::bold_fit(&format!("Where to? Next is stage {} of {}: {}{boss}", run.stage + 1, run.stages(), run.maps[run.stage].name), 465.0, 598.0, 19.0, 590.0, INK);
     let line = told.unwrap_or("You meet everyone in the box you pick. More skulls, heavier monsters.".into());
-    text_c(&line, 480.0, 598.0, 15.0, SOFT);
+    on_bar(165.0, 765.0, &line, 15.0, 619.0);
     if let Some(i) = go {
         run.take_route(i);
     }
@@ -435,7 +439,7 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
     if run.visits.len() > 1 {
         path_tabs(run, mouse, click);
     } else {
-        text_outline(&format!("{}: {}", v.npc.name(), v.npc.trade()), 400.0, 40.0, 30.0, GILT);
+        ui::title(&format!("{}: {}", v.npc.name(), v.npc.trade()), 400.0, 44.0, 27.0);
     }
     portrait(v.npc);
     artifact_strip(&run.artifacts, strip_origin(run.phase), 13.0);
@@ -447,13 +451,14 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
             let n = v.wares.len().max(1) as f32;
             let w = ((534.0 - (n - 1.0) * 10.0) / n).min(168.0);
             if v.wares.is_empty() {
-                text_c("Nothing left that you don't already own.", 520.0, 160.0, 19.0, SOFT);
+                text_c("Nothing left that you don't already own.", 520.0, 160.0, 18.0, INK);
             }
             for (i, ware) in v.wares.iter().enumerate() {
                 let r = Rect::new(252.0 + i as f32 * (w + 10.0), 66.0, w, 180.0);
                 let Some(ware) = ware else {
-                    draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, Color::new(0.8, 0.7, 0.5, 0.5));
-                    text_c("Sold", r.x + r.w / 2.0, r.y + r.h / 2.0, 20.0, SOFT);
+                    draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.35, 0.22, 0.10, 0.16));
+                    draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, Color::new(0.35, 0.22, 0.10, 0.35));
+                    text_c("Sold", r.x + r.w / 2.0, r.y + r.h / 2.0, 20.0, WOOD);
                     continue;
                 };
                 let afford = run.crystals >= ware.price();
@@ -462,7 +467,7 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
                     Ware::Artifact(a) => a.text(),
                 };
                 if choice(r, ware.name(), words, mouse, click, true, false, |c| match ware {
-                    Ware::Card(k) => draw_card_icon(*k, c, 24.0),
+                    Ware::Card(k) => ui::card_icon(*k, c, 64.0),
                     Ware::Artifact(a) => draw_artifact(*a, c, 27.0),
                 }) {
                     say = Some(if run.buy(i) { format!("You buy the {}", ware.name()) } else { "Not enough crystals".to_string() });
@@ -470,7 +475,7 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
                 price_tag(r, ware.price(), afford);
             }
             if v.npc == Npc::Centaur {
-                text_c("Lasts for the stage. The card is back in your deck for the next one.", 519.0, 292.0, 16.0, SOFT);
+                text_c("Lasts for the stage. The card is back in your deck for the next one.", 519.0, 294.0, 16.0, INK);
             }
         }
         Npc::OldLady => {
@@ -478,14 +483,14 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
             let afford = run.crystals >= price;
             picking = afford;
             panel(Rect::new(252.0, 66.0, 534.0, 180.0));
-                text("Pick a spell to leave behind", 268.0, 94.0, 20.0, INK);
+                ui::bold("Pick a spell to leave behind", 270.0, 96.0, 19.0, ui::TITLE);
                 text_wrap(
                     "It leaves your deck for the rest of the run, so your better cards come up sooner. The price rises each time.",
-                    268.0,
+                    270.0,
                     122.0,
-                    500.0,
+                    496.0,
                     17.0,
-                    WOOD,
+                    INK,
                     true,
                 );
                 header = if afford { "Pick a spell to remove".into() } else { "You need more crystals to remove a spell".into() };
@@ -509,7 +514,7 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
         Npc::Maiden => {}
     }
 
-    text(&header, 16.0, 328.0, 20.0, if picking { GILT } else { PARCHMENT });
+    ui::bold(&header, 16.0, 328.0, 18.0, if picking { ui::RED } else { ui::TITLE });
     let npc = v.npc;
     let hit = deck_grid(
         run,
@@ -526,15 +531,15 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
         }
     }
 
-    crystals(run, 28.0, 592.0);
+    crystals(run);
     let mut line = format!("Next: stage {} of {}", run.stage + 1, run.stages());
     if let Some(p) = run.pact {
         line += &format!(", with {}", p.curse.name());
     }
-    text(&line, 222.0, 574.0, 18.0, PARCHMENT);
-    monsters(&run.plan, 222.0, 600.0, 1.0, 17.0, PARCHMENT);
+    text(&line, 170.0, 593.0, 16.0, INK);
+    monsters(&run.plan, 170.0, 612.0, 0.85, 16.0, INK);
     // The button walks you past everyone once; only then does it start the stage.
-    let r = Rect::new(570.0, 562.0, 216.0, 44.0);
+    let r = Rect::new(560.0, 581.0, 206.0, 42.0);
     match run.next_visit() {
         Some(i) => {
             let label = format!("Go to {}", run.visits[i].npc.name());
@@ -561,13 +566,12 @@ fn path_tabs(run: &mut Run, mouse: Vec2, click: bool) {
         let r = Rect::new(400.0 + (i as f32 - n / 2.0) * (w + 10.0) + 5.0, 6.0, w, 44.0);
         let here = i == run.at;
         let hover = !here && r.contains(mouse);
-        draw_rectangle(r.x, r.y, r.w, r.h, if here { PARCHMENT } else if hover { Color::new(0.62, 0.42, 0.22, 1.0) } else { WOOD });
-        draw_rectangle_lines(r.x, r.y, r.w, r.h, if here { 5.0 } else { 2.0 }, if here { GILT } else { INK });
+        ui::frame(r, hover, here);
         draw_npc(v.npc, vec2(r.x + 30.0, r.y + 23.0), 11.0);
-        text(v.npc.name(), r.x + 58.0, r.y + 20.0, 18.0, if here { INK } else { PARCHMENT });
-        text(v.npc.trade(), r.x + 58.0, r.y + 36.0, 14.0, if here { WOOD } else { SOFT });
+        ui::bold(v.npc.name(), r.x + 56.0, r.y + 20.0, 17.0, ui::TITLE);
+        text(v.npc.trade(), r.x + 56.0, r.y + 36.0, 14.0, INK);
         if v.seen && !here {
-            text("seen", r.x + r.w - 34.0, r.y + 17.0, 13.0, SOFT);
+            text("seen", r.x + r.w - 38.0, r.y + 18.0, 13.0, WOOD);
         }
         if hover && click {
             play(Sfx::Click);
@@ -581,7 +585,7 @@ fn path_tabs(run: &mut Run, mouse: Vec2, click: bool) {
 
 fn price_tag(r: Rect, price: i32, afford: bool) {
     let b = Rect::new(r.x, r.y + r.h + 2.0, r.w, 22.0);
-    draw_rectangle(b.x, b.y, b.w, b.h, WOOD_DARK);
+    ui::plaque(b, "", None, vec2(-1.0, -1.0), false, true);
     gem(vec2(b.x + b.w / 2.0 - 20.0, b.y + 11.0), 8.0, Color::new(0.6, 0.9, 1.0, 1.0));
-    text(&price.to_string(), b.x + b.w / 2.0 - 6.0, b.y + 17.0, 19.0, if afford { PARCHMENT } else { NO });
+    ui::bold(&price.to_string(), b.x + b.w / 2.0 - 7.0, b.y + 17.0, 17.0, if afford { INK } else { ui::RED });
 }

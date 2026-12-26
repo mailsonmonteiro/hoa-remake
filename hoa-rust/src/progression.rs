@@ -102,7 +102,7 @@ impl Artifact {
             WarBanner => "Heroes deal +2 damage",
             OakShield => "Heroes have +30 health",
             HawkCharm => "Heroes have +20 range",
-            SwiftDeck => "Draw a card every 8 s, not 10",
+            SwiftDeck => "Draw a card every 8\u{a0}s, not 10",
             ThornCrown => "Monsters that hit your Summoner take 10",
             StormFlask => "Thunder has +1 charge",
             MoneyPouch => "Interest can pay up to 75",
@@ -205,7 +205,7 @@ impl Curse {
             Curse::Frailty => "Your Summoner starts at half health",
             Curse::DryWells => "The Arcana wells start half empty",
             Curse::QuickFoes => "Monsters walk 25% faster",
-            Curse::HeavyHand => "You draw a card every 15 s",
+            Curse::HeavyHand => "You draw a card every 15\u{a0}s",
         }
     }
 }

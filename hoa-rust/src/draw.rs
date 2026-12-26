@@ -5,6 +5,7 @@
 use crate::battle::*;
 use crate::data::*;
 use crate::map::*;
+use crate::ui;
 use macroquad::prelude::*;
 
 pub const INK: Color = Color::new(0.12, 0.09, 0.07, 1.0);
@@ -14,22 +15,20 @@ pub const WOOD_DARK: Color = Color::new(0.24, 0.15, 0.08, 1.0);
 pub const ARCANE: Color = Color::new(0.30, 0.62, 1.0, 1.0);
 pub const GILT: Color = Color::new(0.98, 0.78, 0.25, 1.0);
 
+/// Words in the game's lettering (src/ui.rs).
 pub fn text(s: &str, x: f32, y: f32, size: f32, c: Color) {
-    draw_text(s, x, y, size, c);
+    ui::text(s, x, y, size, c);
 }
 
 pub fn text_c(s: &str, cx: f32, y: f32, size: f32, c: Color) {
-    let m = measure_text(s, None, size as u16, 1.0);
-    draw_text(s, cx - m.width / 2.0, y, size, c);
+    ui::text(s, cx - ui::width(s, size) / 2.0, y, size, c);
 }
 
 pub fn text_outline(s: &str, cx: f32, y: f32, size: f32, c: Color) {
-    let m = measure_text(s, None, size as u16, 1.0);
-    let x = cx - m.width / 2.0;
-    for (dx, dy) in [(-1.5, 0.0), (1.5, 0.0), (0.0, -1.5), (0.0, 1.5)] {
-        draw_text(s, x + dx, y + dy, size, INK);
+    for (dx, dy) in [(-1.5, 0.0), (1.5, 0.0), (0.0, -1.5), (0.0, 1.5), (-1.0, 1.0), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] {
+        ui::bold_c(s, cx + dx, y + dy, size, INK);
     }
-    draw_text(s, x, y, size, c);
+    ui::bold_c(s, cx, y, size, c);
 }
 
 /// Words wrapped to `width`, centred on `cx` (or from `cx` when `left`).
@@ -39,14 +38,14 @@ pub fn text_wrap(s: &str, cx: f32, y: f32, width: f32, size: f32, c: Color, left
     let mut line = String::new();
     let put = |line: &str, y: f32| {
         if left {
-            draw_text(line, cx, y, size, c);
+            text(line, cx, y, size, c);
         } else {
             text_c(line, cx, y, size, c);
         }
     };
     for w in s.split(' ') {
         let next = if line.is_empty() { w.to_string() } else { format!("{line} {w}") };
-        if !line.is_empty() && measure_text(&next, None, size as u16, 1.0).width > width {
+        if !line.is_empty() && ui::width(&next, size) > width {
             put(&line, y);
             y += size;
             line = w.to_string();
@@ -63,30 +62,11 @@ pub fn text_wrap(s: &str, cx: f32, y: f32, width: f32, size: f32, c: Color, left
 
 /// Immediate-mode button. Returns true when clicked this frame.
 pub fn button(r: Rect, label: &str, mouse: Vec2, clicked: bool, enabled: bool) -> bool {
-    let hover = enabled && r.contains(mouse);
-    let base = if !enabled {
-        Color::new(0.45, 0.40, 0.35, 1.0)
-    } else if hover {
-        Color::new(0.62, 0.42, 0.22, 1.0)
-    } else {
-        Color::new(0.50, 0.33, 0.17, 1.0)
-    };
-    draw_rectangle(r.x, r.y + 3.0, r.w, r.h, WOOD_DARK);
-    draw_rectangle(r.x, r.y, r.w, r.h, base);
-    draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, INK);
-    let size = if r.h < 26.0 { 16.0 } else { 20.0 };
-    let tc = if enabled { PARCHMENT } else { Color::new(0.75, 0.70, 0.62, 1.0) };
-    text_c(label, r.x + r.w / 2.0, r.y + r.h / 2.0 + size * 0.3, size, tc);
-    if hover && clicked {
-        crate::audio::play(crate::audio::Sfx::Click);
-    }
-    hover && clicked
+    ui::plaque(r, label, None, mouse, clicked, enabled)
 }
 
 pub fn panel(r: Rect) {
-    draw_rectangle(r.x + 4.0, r.y + 4.0, r.w, r.h, Color::new(0.0, 0.0, 0.0, 0.35));
-    draw_rectangle(r.x, r.y, r.w, r.h, PARCHMENT);
-    draw_rectangle_lines(r.x, r.y, r.w, r.h, 4.0, WOOD);
+    ui::frame(r, false, false);
 }
 
 // ------------------------------------------------------------------ map
@@ -541,115 +521,9 @@ pub fn spell_color(k: CardKind) -> Color {
     }
 }
 
-fn spell_icon(k: CardKind, c: Vec2, s: f32) {
-    let col = INK;
-    match k {
-        CardKind::Thunder => {
-            for i in 0..3 {
-                let x = c.x - s * 0.6 + i as f32 * s * 0.6;
-                draw_line(x + 4.0, c.y - s * 0.7, x - 3.0, c.y, 3.0, col);
-                draw_line(x - 3.0, c.y, x + 4.0, c.y, 3.0, col);
-                draw_line(x + 4.0, c.y, x - 3.0, c.y + s * 0.7, 3.0, col);
-            }
-        }
-        CardKind::Cure => {
-            draw_circle(c.x - s * 0.25, c.y - s * 0.15, s * 0.32, col);
-            draw_circle(c.x + s * 0.25, c.y - s * 0.15, s * 0.32, col);
-            draw_triangle(vec2(c.x - s * 0.55, c.y - s * 0.05), vec2(c.x + s * 0.55, c.y - s * 0.05), vec2(c.x, c.y + s * 0.6), col);
-            draw_rectangle(c.x + s * 0.5, c.y - s * 0.75, 3.0, 10.0, col);
-            draw_rectangle(c.x + s * 0.5 - 3.5, c.y - s * 0.75 + 3.5, 10.0, 3.0, col);
-        }
-        CardKind::Endurance => {
-            draw_circle(c.x, c.y - s * 0.5, s * 0.25, col);
-            draw_line(c.x, c.y - s * 0.2, c.x, c.y + s * 0.3, 5.0, col);
-            draw_line(c.x - s * 0.6, c.y - s * 0.5, c.x - s * 0.3, c.y - s * 0.05, 4.0, col);
-            draw_line(c.x + s * 0.6, c.y - s * 0.5, c.x + s * 0.3, c.y - s * 0.05, 4.0, col);
-            draw_line(c.x - s * 0.3, c.y - s * 0.05, c.x + s * 0.3, c.y - s * 0.05, 4.0, col);
-            draw_line(c.x, c.y + s * 0.3, c.x - s * 0.3, c.y + s * 0.75, 4.0, col);
-            draw_line(c.x, c.y + s * 0.3, c.x + s * 0.3, c.y + s * 0.75, 4.0, col);
-        }
-        CardKind::Curse => {
-            draw_circle(c.x, c.y - s * 0.1, s * 0.55, col);
-            draw_rectangle(c.x - s * 0.3, c.y + s * 0.3, s * 0.6, s * 0.35, col);
-            draw_circle(c.x - s * 0.22, c.y - s * 0.12, s * 0.15, PARCHMENT);
-            draw_circle(c.x + s * 0.22, c.y - s * 0.12, s * 0.15, PARCHMENT);
-        }
-        CardKind::EagleEyes => {
-            draw_circle_lines(c.x, c.y, s * 0.7, 3.0, col);
-            draw_circle_lines(c.x, c.y, s * 0.38, 3.0, col);
-            draw_circle(c.x, c.y, s * 0.12, col);
-        }
-        _ => {}
-    }
-}
-
-pub fn draw_spell(k: CardKind, c: Vec2, s: f32) {
-    draw_circle(c.x, c.y, s, spell_color(k));
-    spell_icon(k, c, s * 0.8);
-}
-
-/// A card face. `rect` is the full card.
+/// A card face, `rect` being the full card.
 pub fn draw_card(card: &Card, r: Rect, affordable: bool, selected: bool) {
-    let small = r.h < 80.0;
-    draw_rectangle(r.x + 3.0, r.y + 3.0, r.w, r.h, Color::new(0.0, 0.0, 0.0, 0.35));
-    draw_rectangle(r.x, r.y, r.w, r.h, WOOD);
-    draw_rectangle(r.x + 3.0, r.y + 3.0, r.w - 6.0, r.h - 6.0, PARCHMENT);
-    let border = if selected { GILT } else { INK };
-    draw_rectangle_lines(r.x, r.y, r.w, r.h, if selected { 4.0 } else { 2.0 }, border);
-
-    let name_size = if r.w < 80.0 { 11.0 } else if small { 13.0 } else { 12.0 };
-    text_c(card.kind.name(), r.x + r.w / 2.0 + if r.w < 80.0 { 9.0 } else if small { 6.0 } else { 14.0 }, r.y + (if small { 15.0 } else { 17.0 }), name_size, INK);
-
-    let icon_c = vec2(r.x + r.w / 2.0, r.y + r.h * if small { 0.58 } else { 0.45 });
-    let s = if small { 12.0 } else { 20.0 };
-    if card.kind.is_evolution() {
-        draw_circle(icon_c.x, icon_c.y, s * 1.05, Color::new(0.98, 0.78, 0.25, 0.45));
-    }
-    if !card.kind.is_spell() {
-        draw_hero_icon(UnitKind::Hero(card.kind), icon_c, s * 0.8, vec2(0.0, 1.0), 0.0);
-        if card.kind.is_evolution() {
-            star(vec2(r.x + 10.0, r.y + r.h * 0.62), if small { 5.0 } else { 7.0 });
-        }
-    } else {
-        draw_circle(icon_c.x, icon_c.y, s * 1.05, spell_color(card.kind));
-        spell_icon(card.kind, icon_c, s * 0.85);
-    }
-
-    if !small {
-        if card.kind.is_hero() {
-            let st = card.hero_stats();
-            if st.dmg > 0.0 {
-                text_c(&format!("HP {}  R {}", st.hp as i32, st.range as i32), r.x + r.w / 2.0, r.y + r.h - 22.0, 13.0, INK);
-                text_c(&format!("D {}  {:.2}s", fmt_num(st.dmg), st.delay), r.x + r.w / 2.0, r.y + r.h - 9.0, 13.0, INK);
-            } else {
-                text_c(&format!("HP {}", st.hp as i32), r.x + r.w / 2.0, r.y + r.h - 22.0, 13.0, INK);
-                text_c(&format!("+{CLERIC_DRAW} Arcana/5s"), r.x + r.w / 2.0, r.y + r.h - 9.0, 13.0, INK);
-            }
-        } else {
-            text_wrap(card.kind.blurb(), r.x + r.w / 2.0, r.y + r.h - 32.0, r.w - 8.0, 10.0, INK, false);
-        }
-    }
-    if card.kind == CardKind::Thunder {
-        for i in 0..card.charges {
-            draw_circle(r.x + r.w - 10.0 - i as f32 * 9.0, r.y + r.h * 0.3, 3.5, Color::new(0.95, 0.8, 0.1, 1.0));
-        }
-    }
-    for i in 0..card.runes {
-        let x = r.x + r.w - 8.0;
-        let y = r.y + r.h * 0.42 + i as f32 * 10.0;
-        draw_triangle(vec2(x, y - 5.0), vec2(x - 4.0, y), vec2(x + 4.0, y), Color::new(0.4, 0.9, 1.0, 1.0));
-        draw_triangle(vec2(x, y + 5.0), vec2(x - 4.0, y), vec2(x + 4.0, y), Color::new(0.2, 0.6, 0.9, 1.0));
-    }
-
-    // Cost gem.
-    let cr = if small { 10.0 } else { 13.0 };
-    draw_circle(r.x + cr + 2.0, r.y + cr + 2.0, cr + 2.0, INK);
-    draw_circle(r.x + cr + 2.0, r.y + cr + 2.0, cr, ARCANE);
-    text_c(&card.cost().to_string(), r.x + cr + 2.0, r.y + cr + 2.0 + cr * 0.45, if small { 14.0 } else { 17.0 }, WHITE);
-
-    if !affordable {
-        draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.1, 0.1, 0.1, 0.45));
-    }
+    ui::card(card, r, affordable, selected);
 }
 
 pub fn fmt_num(x: f32) -> String {

@@ -307,6 +307,29 @@ This file only covers the remake's changes.
   tools/import_sounds.py. Tests: src/audio.rs, src/sim_tests.rs,
   tools/test_audio.mjs.
 
+### 22. The designer's own cards, boards and buttons (2026-12-26)
+- Original: the 2023 hero cards, the wooden boards, the round buttons and the
+  card bar were drawn for the game; many never got into it.
+- Remake drew all of that in code. Now every screen is made of those pieces:
+  - Cards: the 2023 frame, hero pictures and the four signs under them, with
+    this game's numbers in the boxes (health, range, damage, seconds between
+    hits). Evolutions share the frame and carry a star. Spells have the blue
+    strip of the old spell cards. Point at a card to read it in full.
+  - Battle: the card bar with its seven slots, the round pause and speed
+    buttons, the first wave button, and signs on Upgrade and Sacrifice.
+  - Pause is a board with map motion, resume, restart (asks once) and the
+    deck. Click past it to place cards while time stands still, as before.
+  - Between battles: parchment pages with framed choices; decks of up to 20
+    show whole cards. The title has the logo and all seven heroes, and the
+    rules moved to a "How to play" page.
+- Lettering: Amaranth (SIL Open Font License, assets/fonts), close to the
+  "Stage Clear" board.
+- The spell pictures and rune stones were made for the remake. Stand-in: the
+  rune that lowers a card's cost (an Arcana orb on the range rune's stone).
+- Looks only: no rule or number changed.
+- Art: hoa-art/cards-menus, cut by tools/import_ui.py into assets/ui. Code:
+  src/ui.rs, src/ui_art.rs (written by the tool), src/between.rs, src/main.rs.
+
 ### 23. The characters on the map as drawings (2026-12-26)
 - Not in the original (changes 6 to 10 added them, drawn from shapes).
 - Remake: Chiron, the Witch, the Old lady and the Maiden have drawings in the
