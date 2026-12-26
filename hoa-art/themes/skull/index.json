@@ -1,0 +1,168 @@
+{
+ "_about": "Stage art for this boss's land. Props are separate transparent cut-outs from one painted sheet; game_height is a suggested height in game pixels, scaled so this theme's tallest tree stands 56 px; the sheet drew small things (bushes, stumps, puddles) larger than life, so shrink those by eye. Ground textures are quarters of one painted sheet (about 504 px square) and were asked to tile, but the seams have not been checked.",
+ "theme": "skull",
+ "files": [
+  {
+   "name": "tree_dead_tall.png",
+   "kind": "tree",
+   "size": [
+    219,
+    250
+   ],
+   "game_height": 56
+  },
+  {
+   "name": "tree_dead_hollow.png",
+   "kind": "tree",
+   "size": [
+    140,
+    203
+   ],
+   "game_height": 45
+  },
+  {
+   "name": "tree_dead_moss.png",
+   "kind": "tree",
+   "size": [
+    199,
+    220
+   ],
+   "game_height": 49
+  },
+  {
+   "name": "gravestone_round.png",
+   "kind": "prop",
+   "size": [
+    132,
+    163
+   ],
+   "game_height": 37
+  },
+  {
+   "name": "gravestone_cross.png",
+   "kind": "prop",
+   "size": [
+    116,
+    193
+   ],
+   "game_height": 43
+  },
+  {
+   "name": "boulder_skull.png",
+   "kind": "rock",
+   "size": [
+    183,
+    172
+   ],
+   "game_height": 39
+  },
+  {
+   "name": "bone_pile.png",
+   "kind": "prop",
+   "size": [
+    199,
+    149
+   ],
+   "game_height": 33
+  },
+  {
+   "name": "ribcage.png",
+   "kind": "prop",
+   "size": [
+    213,
+    152
+   ],
+   "game_height": 34
+  },
+  {
+   "name": "bush_thorn.png",
+   "kind": "bush",
+   "size": [
+    190,
+    133
+   ],
+   "game_height": 30
+  },
+  {
+   "name": "rubble_heap.png",
+   "kind": "rock",
+   "size": [
+    177,
+    114
+   ],
+   "game_height": 26
+  },
+  {
+   "name": "lamp_green_flame.png",
+   "kind": "prop",
+   "size": [
+    70,
+    242
+   ],
+   "game_height": 54
+  },
+  {
+   "name": "fence_iron_broken.png",
+   "kind": "prop",
+   "size": [
+    186,
+    195
+   ],
+   "game_height": 44
+  },
+  {
+   "name": "coffin_stone.png",
+   "kind": "prop",
+   "size": [
+    224,
+    189
+   ],
+   "game_height": 42
+  },
+  {
+   "name": "landmark_crypt.png",
+   "kind": "landmark",
+   "size": [
+    218,
+    254
+   ],
+   "game_height": 57
+  },
+  {
+   "name": "ground_dead_grass.png",
+   "kind": "ground texture",
+   "size": [
+    504,
+    504
+   ],
+   "game_height": null
+  },
+  {
+   "name": "ground_ash_bones.png",
+   "kind": "ground texture",
+   "size": [
+    504,
+    504
+   ],
+   "game_height": null
+  },
+  {
+   "name": "path_flagstones.png",
+   "kind": "ground texture",
+   "size": [
+    504,
+    504
+   ],
+   "game_height": null
+  },
+  {
+   "name": "liquid_dark_water.png",
+   "kind": "ground texture",
+   "size": [
+    504,
+    504
+   ],
+   "game_height": null
+  }
+ ]
+}

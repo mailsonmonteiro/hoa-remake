@@ -1,0 +1,151 @@
+{
+ "_about": "Stage art for this boss's land. Props are separate transparent cut-outs from one painted sheet; game_height is a suggested height in game pixels, scaled so this theme's tallest tree stands 56 px; the sheet drew small things (bushes, stumps, puddles) larger than life, so shrink those by eye. Ground textures are quarters of one painted sheet (about 504 px square) and were asked to tile, but the seams have not been checked.",
+ "theme": "slime",
+ "files": [
+  {
+   "name": "tree_willow.png",
+   "kind": "tree",
+   "size": [
+    230,
+    242
+   ],
+   "game_height": 56
+  },
+  {
+   "name": "tree_mangrove.png",
+   "kind": "tree",
+   "size": [
+    215,
+    238
+   ],
+   "game_height": 55
+  },
+  {
+   "name": "tree_slime_drip.png",
+   "kind": "tree",
+   "size": [
+    217,
+    240
+   ],
+   "game_height": 56
+  },
+  {
+   "name": "stump_slime.png",
+   "kind": "prop",
+   "size": [
+    217,
+    198
+   ],
+   "game_height": 46
+  },
+  {
+   "name": "boulder_slime.png",
+   "kind": "rock",
+   "size": [
+    210,
+    175
+   ],
+   "game_height": 40
+  },
+  {
+   "name": "reeds_cattail.png",
+   "kind": "bush",
+   "size": [
+    161,
+    221
+   ],
+   "game_height": 51
+  },
+  {
+   "name": "mushrooms_spotted.png",
+   "kind": "prop",
+   "size": [
+    196,
+    169
+   ],
+   "game_height": 39
+  },
+  {
+   "name": "log_mossy.png",
+   "kind": "prop",
+   "size": [
+    236,
+    154
+   ],
+   "game_height": 36
+  },
+  {
+   "name": "slime_puddle.png",
+   "kind": "prop",
+   "size": [
+    218,
+    97
+   ],
+   "game_height": 22
+  },
+  {
+   "name": "bush_lily_leaves.png",
+   "kind": "bush",
+   "size": [
+    220,
+    179
+   ],
+   "game_height": 41
+  },
+  {
+   "name": "sign_slime.png",
+   "kind": "prop",
+   "size": [
+    153,
+    193
+   ],
+   "game_height": 45
+  },
+  {
+   "name": "landmark_slime_well.png",
+   "kind": "landmark",
+   "size": [
+    198,
+    245
+   ],
+   "game_height": 57
+  },
+  {
+   "name": "ground_meadow.png",
+   "kind": "ground texture",
+   "size": [
+    504,
+    504
+   ],
+   "game_height": null
+  },
+  {
+   "name": "ground_swamp.png",
+   "kind": "ground texture",
+   "size": [
+    504,
+    504
+   ],
+   "game_height": null
+  },
+  {
+   "name": "path_mud.png",
+   "kind": "ground texture",
+   "size": [
+    504,
+    504
+   ],
+   "game_height": null
+  },
+  {
+   "name": "liquid_slime.png",
+   "kind": "ground texture",
+   "size": [
+    504,
+    504
+   ],
+   "game_height": null
+  }
+ ],
+ "reuse": "For the meadow half, reuse the 21 props already in hoa-rust/assets/props (trees, boulders, rocks, log, stump, sign, bushes, flowers, grass tuft, cabin)."
+}

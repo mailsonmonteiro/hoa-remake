@@ -1431,6 +1431,96 @@
    ],
    "what": "menu piece: rune stripe",
    "transparent": true
+  },
+  {
+   "name": "rune_icon_damage.png",
+   "size": [
+    433,
+    443
+   ],
+   "what": "rune icon (new, generated in the prop style; not one of the designer's drawings)",
+   "transparent": true
+  },
+  {
+   "name": "rune_icon_health.png",
+   "size": [
+    431,
+    443
+   ],
+   "what": "rune icon (new, generated in the prop style; not one of the designer's drawings)",
+   "transparent": true
+  },
+  {
+   "name": "rune_icon_range.png",
+   "size": [
+    435,
+    443
+   ],
+   "what": "rune icon (new, generated in the prop style; not one of the designer's drawings)",
+   "transparent": true
+  },
+  {
+   "name": "rune_icon_speed.png",
+   "size": [
+    433,
+    443
+   ],
+   "what": "rune icon (new, generated in the prop style; not one of the designer's drawings)",
+   "transparent": true
+  },
+  {
+   "name": "spell_cure.png",
+   "size": [
+    263,
+    235
+   ],
+   "what": "spell card picture (new, generated in the prop style; not one of the designer's drawings)",
+   "transparent": true
+  },
+  {
+   "name": "spell_curse.png",
+   "size": [
+    228,
+    306
+   ],
+   "what": "spell card picture (new, generated in the prop style; not one of the designer's drawings)",
+   "transparent": true
+  },
+  {
+   "name": "spell_eagle_eyes.png",
+   "size": [
+    295,
+    295
+   ],
+   "what": "spell card picture (new, generated in the prop style; not one of the designer's drawings)",
+   "transparent": true
+  },
+  {
+   "name": "spell_endurance.png",
+   "size": [
+    48,
+    49
+   ],
+   "what": "spell card picture (new, generated in the prop style; not one of the designer's drawings)",
+   "transparent": true
+  },
+  {
+   "name": "spell_thunder.png",
+   "size": [
+    248,
+    292
+   ],
+   "what": "spell card picture (new, generated in the prop style; not one of the designer's drawings)",
+   "transparent": true
+  },
+  {
+   "name": "spell_fireball.png",
+   "size": [
+    200,
+    303
+   ],
+   "what": "spell card picture (new, generated in the prop style; not one of the designer's drawings)",
+   "transparent": true
   }
  ]
 }

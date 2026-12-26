@@ -1,0 +1,177 @@
+{
+ "_about": "Stage art for this boss's land. Props are separate transparent cut-outs from one painted sheet; game_height is a suggested height in game pixels, scaled so this theme's tallest tree stands 56 px; the sheet drew small things (bushes, stumps, puddles) larger than life, so shrink those by eye. Ground textures are quarters of one painted sheet (about 504 px square) and were asked to tile, but the seams have not been checked.",
+ "theme": "beholder",
+ "files": [
+  {
+   "name": "tree_violet.png",
+   "kind": "tree",
+   "size": [
+    199,
+    228
+   ],
+   "game_height": 53
+  },
+  {
+   "name": "tree_orbs.png",
+   "kind": "tree",
+   "size": [
+    167,
+    240
+   ],
+   "game_height": 56
+  },
+  {
+   "name": "tree_pink_spiral.png",
+   "kind": "tree",
+   "size": [
+    200,
+    229
+   ],
+   "game_height": 53
+  },
+  {
+   "name": "crystals_violet.png",
+   "kind": "prop",
+   "size": [
+    146,
+    198
+   ],
+   "game_height": 46
+  },
+  {
+   "name": "crystals_cyan.png",
+   "kind": "prop",
+   "size": [
+    127,
+    161
+   ],
+   "game_height": 38
+  },
+  {
+   "name": "plant_eye_flower.png",
+   "kind": "bush",
+   "size": [
+    147,
+    208
+   ],
+   "game_height": 49
+  },
+  {
+   "name": "plant_eye_buds.png",
+   "kind": "bush",
+   "size": [
+    163,
+    174
+   ],
+   "game_height": 41
+  },
+  {
+   "name": "boulder_veined.png",
+   "kind": "rock",
+   "size": [
+    176,
+    144
+   ],
+   "game_height": 34
+  },
+  {
+   "name": "rock_floating.png",
+   "kind": "rock",
+   "size": [
+    166,
+    160
+   ],
+   "game_height": 37
+  },
+  {
+   "name": "bush_berries.png",
+   "kind": "bush",
+   "size": [
+    181,
+    150
+   ],
+   "game_height": 35
+  },
+  {
+   "name": "mushroom_giant.png",
+   "kind": "prop",
+   "size": [
+    207,
+    211
+   ],
+   "game_height": 49
+  },
+  {
+   "name": "obelisk_rune.png",
+   "kind": "prop",
+   "size": [
+    139,
+    193
+   ],
+   "game_height": 45
+  },
+  {
+   "name": "arch_broken.png",
+   "kind": "prop",
+   "size": [
+    145,
+    190
+   ],
+   "game_height": 44
+  },
+  {
+   "name": "arch_pillar.png",
+   "kind": "prop",
+   "size": [
+    99,
+    174
+   ],
+   "game_height": 41
+  },
+  {
+   "name": "landmark_eye_orb.png",
+   "kind": "landmark",
+   "size": [
+    161,
+    244
+   ],
+   "game_height": 57
+  },
+  {
+   "name": "ground_violet_moss.png",
+   "kind": "ground texture",
+   "size": [
+    504,
+    504
+   ],
+   "game_height": null
+  },
+  {
+   "name": "ground_indigo_soil.png",
+   "kind": "ground texture",
+   "size": [
+    504,
+    504
+   ],
+   "game_height": null
+  },
+  {
+   "name": "path_lilac_stone.png",
+   "kind": "ground texture",
+   "size": [
+    504,
+    504
+   ],
+   "game_height": null
+  },
+  {
+   "name": "liquid_arcane_pool.png",
+   "kind": "ground texture",
+   "size": [
+    504,
+    504
+   ],
+   "game_height": null
+  }
+ ]
+}
