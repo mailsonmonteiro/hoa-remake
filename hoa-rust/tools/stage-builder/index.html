@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Heroes of Arcana stage builder</title>
+<meta name="claude:search" content="A level editor for the game Heroes of Arcana. You paint the ground with a brush, place trees and rocks, set the three Arcana wells and the monster entrances, check the stage in plain words, watch the monsters' routes and play it. A painted map on a green table with parchment tool panels; also called a map maker or stage editor.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Stage builder</h1>
+  <label class="name"><span class="sr">Stage name</span><input id="name" maxlength="24" placeholder="Name your stage" autocomplete="off"></label>
+  <label class="theme"><span class="sr">Theme</span><select id="theme">
+    <option value="slime">Slime land</option><option value="skull">Skull land</option><option value="beholder">Beholder land</option>
+  </select></label>
+  <div class="group">
+    <button id="b-new">New</button><button id="b-open">Open</button><button id="b-save">Save</button><button id="b-file">Save as file</button>
+  </div>
+  <div class="group">
+    <button id="b-undo" title="Undo (Cmd Z)">Undo</button><button id="b-redo" title="Redo (Shift Cmd Z)">Redo</button>
+  </div>
+  <span id="saved" role="status"></span>
+  <button id="b-play" class="go">Play this stage</button>
+</header>
+<main>
+  <aside id="left" aria-label="Tools">
+    <div id="tools" role="toolbar" aria-label="Tools"></div>
+    <p id="help"></p>
+    <div id="options"></div>
+  </aside>
+  <section id="stage" aria-label="Map">
+    <canvas id="map" tabindex="0" aria-label="Stage map, 800 by 640"></canvas>
+    <div id="views">
+      <label><input type="checkbox" id="v-grid"> Grid</label>
+      <label><input type="checkbox" id="v-block"> Blocked cells</label>
+      <label><input type="checkbox" id="v-bar" checked> Card bar</label>
+      <span class="zoom"><button id="z-out" aria-label="Zoom out">−</button><button id="z-fit">Fit</button><button id="z-in" aria-label="Zoom in">+</button></span>
+    </div>
+    <div id="toast" role="status"></div>
+  </section>
+  <aside id="right" aria-label="Selection and checks">
+    <section id="picked" hidden></section>
+    <section>
+      <h2>Stage check</h2>
+      <p id="verdict"></p>
+      <ul id="checks"></ul>
+    </section>
+    <section>
+      <h2>Monster routes</h2>
+      <label class="row"><input type="checkbox" id="v-routes"> Show how monsters walk</label>
+      <div class="seg" id="goal" role="group" aria-label="Where the monsters go"></div>
+      <p class="small">Each monster walks to whoever is nearest to it: the Summoner at first, then any hero that is closer.</p>
+    </section>
+    <section>
+      <h2>Note</h2>
+      <label><span class="sr">Note about the stage</span><textarea id="note" rows="3" placeholder="How the stage plays. For you, not shown in the game."></textarea></label>
+    </section>
+    <button id="b-keys" class="plain">Keyboard shortcuts</button>
+  </aside>
+</main>
+<dialog id="d-open" aria-labelledby="t-open"><form method="dialog"><h2 id="t-open">Open a stage</h2>
+  <h3>Your saved stages</h3><div id="mine" class="cards"></div>
+  <h3>Stages in the game</h3><div id="games" class="cards"></div>
+  <footer><button type="button" id="b-pick">Open a stage file</button><button value="x">Close</button></footer></form></dialog>
+<dialog id="d-new" aria-labelledby="t-new"><form method="dialog"><h2 id="t-new">Start a new stage</h2>
+  <p>You get an empty map. Pick the land it belongs to. You can change it later.</p>
+  <div id="themes" class="cards"></div><footer><button value="x">Cancel</button></footer></form></dialog>
+<dialog id="d-ask" aria-labelledby="t-ask"><form method="dialog"><h2 id="t-ask"></h2><p id="ask-text"></p><footer id="ask-buttons"></footer></form></dialog>
+<dialog id="d-keys" aria-labelledby="t-keys"><form method="dialog"><h2 id="t-keys">Keyboard shortcuts</h2><dl id="keys"></dl><footer><button value="x">Close</button></footer></form></dialog>
+<dialog id="d-play" aria-labelledby="t-play"><header><h2 id="t-play">Playing your stage</h2><span id="play-note"></span><button id="b-again">Start over</button><button id="b-stop" class="go">Back to building</button></header><div id="play-box"></div></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>

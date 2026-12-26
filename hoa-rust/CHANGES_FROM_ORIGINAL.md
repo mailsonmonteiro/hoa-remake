@@ -368,6 +368,16 @@ This file only covers the remake's changes.
   src/scenery.rs, src/ambient.rs, src/stage_file.rs; layouts in
   tools/make_stages.py. Tests: src/sim_tests.rs, tools/test_stage_file.mjs.
 
+### 25. A stage builder (2026-12-26)
+- Original: maps were laid out in Construct, inside the game's own project.
+- Remake: a page for drawing stages with the mouse: a ground brush, fill and
+  eraser, every prop at its game size, the three wells, the entrances and
+  blocked cells, with undo, a grid and the monsters' routes. It reads and
+  writes the stage files of change 24, says in plain words what the game would
+  refuse, and plays the stage in the game.
+- The ground is painted by the game's own code, so both look the same.
+- No rule or number changed. Code: tools/stage-builder (see its README.md).
+
 Changes 5 to 15: the numbers the designer didn't set are starting values, marked
 START in hoa-source/hoa_balance.yaml under `progression`. Characters
 and artifacts are drawn in code (characters: see change 23), and evolved heroes carry a gold star. Code: src/progression.rs, src/run.rs,

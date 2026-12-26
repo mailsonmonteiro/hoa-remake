@@ -1,0 +1,20 @@
+# The game's own ground painter (src/ground.rs) as a small wasm file for the
+# stage builder, so the ground there is the ground of the game.
+[package]
+name = "hoa_painter"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+macroquad = { version = "0.4", default-features = false }
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

@@ -5,3 +5,5 @@
 - `hoa-source/hoa_balance.yaml`: balancing source of truth (remake changes marked `# REMAKE`). `hoa_original_taxonomy.yaml` is the original game's record and stays unchanged.
 
 Balance check: `cd hoa-rust && python3 -I tools/check_balance.py ../hoa-source/hoa_balance.yaml src/data.rs`
+
+Stages: one file each in `hoa-rust/assets/stages/` (see `FORMAT.md` there). `hoa-rust/tools/stage-builder/` is the page for drawing them.
