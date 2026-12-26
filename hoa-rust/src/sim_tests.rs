@@ -823,3 +823,46 @@ fn curse_hits_an_area() {
     curse_area(&mut es2, &mut fx, vec2(300.0, 300.0), 0);
     assert!(!es2[0].cursed());
 }
+
+/// CHANGE 21: everything that happens in a battle asks for its sound.
+#[test]
+fn every_battle_event_has_a_sound() {
+    use crate::audio::{Sfx, drain};
+    drain();
+    let mut heard: Vec<Sfx> = Vec::new();
+    for seed in 0..40 {
+        bot_run(seed, [Style::Sensible, Style::Random][seed as usize % 2], FULL);
+        heard.extend(drain().into_iter().map(|(s, _)| s));
+    }
+    // These belong to the screens (draw.rs, between.rs, main.rs), not the battle.
+    let screens = [Sfx::Click, Sfx::CardPick, Sfx::Victory];
+    for s in Sfx::ALL {
+        assert!(heard.contains(s) != screens.contains(s), "{s:?}");
+    }
+}
+
+/// CHANGE 21: a sound comes on the very tick of what it belongs to.
+#[test]
+fn sounds_land_on_the_moment() {
+    use crate::audio::{Sfx, drain};
+    let mut b = battle_with(Card::new(CardKind::Warrior), &Mods::new(&[], &[], None));
+    b.start();
+    drain();
+    let (mut blows, mut draws) = (0, 0);
+    for _ in 0..60 * 60 {
+        let wells = b.ring_arcana_left();
+        b.update(1.0 / 60.0);
+        let now = drain();
+        let has = |s: Sfx| now.iter().any(|(x, _)| *x == s);
+        assert_eq!(b.ring_arcana_left() < wells, has(Sfx::Arcana));
+        // A fresh slash is the frame the blow lands and the damage is dealt.
+        let blow = b.effects.iter().any(|e| e.kind == crate::battle::EffectKind::Slash && e.t < 1.5 / 60.0);
+        assert_eq!(blow, has(Sfx::SwordHit) || has(Sfx::SummonerCast));
+        blows += blow as u32;
+        draws += has(Sfx::Arcana) as u32;
+        if b.outcome.is_some() {
+            break;
+        }
+    }
+    assert!(blows > 3 && draws > 3, "{blows} blows, {draws} draws");
+}

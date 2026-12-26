@@ -1,6 +1,7 @@
 //! The screens between stages: maiden, prizes, boss artifacts, the boxes on
 //! the map and the characters (REMAKE CHANGES 5 to 10).
 
+use crate::audio::{Sfx, play};
 use crate::data::*;
 use crate::draw::*;
 use crate::map::*;
@@ -78,6 +79,7 @@ fn deck_grid(run: &Run, mouse: Vec2, click: bool, y0: f32, usable: &dyn Fn(usize
         let hover = picking && ok && r.contains(mouse);
         draw_card(card, r, ok, hover);
         if hover && click {
+            play(Sfx::CardPick);
             hit = Some(d);
         }
     }
@@ -97,6 +99,9 @@ fn choice(r: Rect, name: &str, words: &str, mouse: Vec2, click: bool, on: bool, 
     text_wrap(words, r.x + r.w / 2.0, r.y + 124.0, r.w - 20.0, 16.0, WOOD, false);
     if !on {
         draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.1, 0.1, 0.1, 0.45));
+    }
+    if hover && click {
+        play(Sfx::CardPick);
     }
     hover && click
 }
@@ -250,6 +255,7 @@ fn prize(run: &mut Run, mouse: Vec2, click: bool) -> Say {
     if let Some(d) = hit {
         let name = run.deck[d].kind.name();
         if run.put_rune(d) {
+            play(Sfx::LevelUp);
             say = Some(format!("Rune set on {name}"));
         }
     } else if let Some(i) = take {
@@ -355,6 +361,7 @@ fn stops(run: &mut Run, mouse: Vec2, click: bool, time: f32) -> Say {
         if hover {
             told = Some(route.npcs.iter().map(|n| format!("{}: {}", n.name(), n.trade())).collect::<Vec<_>>().join("   "));
             if click {
+                play(Sfx::Click);
                 go = Some(i);
             }
         }
@@ -448,6 +455,7 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
                 let on = run.pact == Some(*p);
                 if choice(r, p.curse.name(), p.curse.text(), mouse, click, true, on, |c| draw_reward(p.reward, c, 20.0)) {
                     run.seal_pact(if on { None } else { Some(i) });
+                    play(Sfx::Curse);
                     say = Some(if on { "Pact broken off".into() } else { format!("Pact sealed: {}", p.curse.name()) });
                 }
                 draw_line(r.x + 14.0, r.y + 160.0, r.x + r.w - 14.0, r.y + 160.0, 1.5, WOOD);
@@ -519,6 +527,7 @@ fn path_tabs(run: &mut Run, mouse: Vec2, click: bool) {
             text("seen", r.x + r.w - 34.0, r.y + 17.0, 13.0, SOFT);
         }
         if hover && click {
+            play(Sfx::Click);
             go = Some(i);
         }
     }

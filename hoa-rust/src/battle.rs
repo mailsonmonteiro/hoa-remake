@@ -3,6 +3,7 @@
 //! Rules follow the balancing file hoa-source/hoa_balance.yaml (the original
 //! taxonomy with the remake's changes marked REMAKE).
 
+use crate::audio::{Sfx, play, play_at};
 use crate::data::*;
 use crate::map::*;
 use crate::progression::{Mods, StagePlan};
@@ -456,6 +457,7 @@ impl Battle {
     pub fn start(&mut self) {
         if !self.started {
             self.started = true;
+            play(Sfx::WaveStart);
             self.call_next = 0.0;
         }
     }
@@ -567,6 +569,7 @@ impl Battle {
                 }
                 self.hero_free = false;
                 self.fx(EffectKind::Summon, spot, 0.5);
+                play_at(Sfx::HeroPlaced, spot);
                 self.hand.remove(idx);
             }
             k if k.is_evolution() => {
@@ -582,6 +585,7 @@ impl Battle {
                 let p = self.units[ui].pos;
                 self.fx(EffectKind::Summon, p, 0.5);
                 self.fx(EffectKind::Buff(k), p, 0.7);
+                play_at(Sfx::Evolve, p);
                 self.fx(EffectKind::Text(k.name().into()), p + vec2(0.0, -24.0), 1.2);
                 self.hand.remove(idx);
             }
@@ -603,6 +607,7 @@ impl Battle {
                 }
                 hit_enemy(&mut self.enemies[ti], 5.0);
                 self.fx(EffectKind::Thunder, center, 0.45);
+                play_at(Sfx::Thunder, center);
                 let c = &mut self.hand[idx];
                 c.charges = c.charges.saturating_sub(1);
                 if c.charges == 0 {
@@ -636,6 +641,7 @@ impl Battle {
                 }
                 u.buffs.push(k);
                 let p = u.pos;
+                play_at(Sfx::Spell, p);
                 self.fx(if k == CardKind::Cure { EffectKind::Heal } else { EffectKind::Buff(k) }, p, 0.7);
                 self.hand.remove(idx);
             }
@@ -661,6 +667,7 @@ impl Battle {
         let old = std::mem::replace(&mut self.hand[idx], new);
         self.deck.insert(0, old);
         self.discard_wait = DISCARD_WAIT;
+        play(Sfx::CardDiscard);
         true
     }
 
@@ -698,6 +705,7 @@ impl Battle {
         self.arcana -= price;
         self.arcana_spent += price;
         self.fx(EffectKind::Heal, pos, 0.7);
+        play_at(Sfx::LevelUp, pos);
         self.fx(EffectKind::Text(format!("Level {level}")), pos + vec2(0.0, -24.0), 1.0);
         true
     }
@@ -712,6 +720,7 @@ impl Battle {
         let pay = self.mods.sacrifice;
         self.arcana += pay;
         self.fx(EffectKind::Sacrifice, u.pos, 0.7);
+        play_at(Sfx::HeroLost, u.pos);
         self.fx(EffectKind::Text(format!("+{pay}")), u.pos, 1.0);
     }
 
@@ -732,6 +741,7 @@ impl Battle {
         if self.draw_timer <= 0.0 && self.hand.len() < HAND_MAX && !self.deck.is_empty() {
             if let Some(c) = self.deck.pop() {
                 self.hand.push(c);
+                play(Sfx::CardDraw);
             }
             self.draw_timer = self.mods.draw_every;
         }
@@ -751,6 +761,7 @@ impl Battle {
             && self.enemies.is_empty()
         {
             self.outcome = Some(Outcome::Won);
+            play(Sfx::StageClear);
         }
     }
 
@@ -760,7 +771,10 @@ impl Battle {
     fn update_spawners(&mut self, dt: f32) {
         self.call_next -= dt;
         if self.call_next <= 0.0 && self.next_row < self.rows.len() {
-            let (_, r) = self.rows[self.next_row];
+            let (wave, r) = self.rows[self.next_row];
+            if self.next_row > 0 && self.rows[self.next_row - 1].0 != wave {
+                play(Sfx::WaveStart);
+            }
             self.next_row += 1;
             self.active.push(ActiveRow { monster: r.monster, left: r.count, interval: r.interval, cd: r.delay });
             self.call_next = r.call_next;
@@ -784,6 +798,7 @@ impl Battle {
                 let pos = self.spawn(boss);
                 let at = vec2(pos.x.clamp(120.0, FIELD_W - 120.0), pos.y.clamp(70.0, FIELD_H - 60.0));
                 self.fx(EffectKind::Text(format!("The {} is here", boss.name())), at, 3.0);
+                play_at(Sfx::BossArrives, at);
             }
         }
     }
@@ -807,6 +822,7 @@ impl Battle {
             let lost = ((1.0 - e.hp / e.max_hp) * 4.0).floor() as u8;
             while e.quarters < lost.min(3) {
                 e.quarters += 1;
+                play_at(Sfx::BossSkill, e.pos);
                 for i in 0..SLIME_KING_BABIES {
                     let a = i as f32 / SLIME_KING_BABIES as f32 * std::f32::consts::TAU + 0.6;
                     let p = e.pos + vec2(a.cos() * 30.0, a.sin() * 22.0);
@@ -835,6 +851,7 @@ impl Battle {
                 }
             }
             self.fx(EffectKind::Mend, c, 0.6);
+            play_at(Sfx::BossSkill, c);
         }
         // Elder Beholder: monsters near it take less damage (not itself).
         let eyes: Vec<Vec2> =
@@ -883,6 +900,7 @@ impl Battle {
                         if take > 0 {
                             rings[r].arcana -= take;
                             *arcana += take;
+                            play_at(Sfx::Arcana, u.pos);
                             // The moment of collection: the Cleric is at the top of its jump.
                             u.since_collect = Some(late);
                             effects.push(Effect {
@@ -913,6 +931,7 @@ impl Battle {
                         let dmg = u.dmg.max(0.0);
                         match u.kind {
                             UnitKind::Hero(CardKind::Archer) => {
+                                play_at(Sfx::BowShot, u.pos);
                                 let from = u.pos + vec2(0.0, -10.0);
                                 projectiles.push(Projectile {
                                     kind: ProjKind::Arrow,
@@ -927,6 +946,7 @@ impl Battle {
                             }
                             // Two arrows, each with its own chance of a critical hit.
                             UnitKind::Hero(CardKind::Hunter) => {
+                                play_at(Sfx::BowShot, u.pos);
                                 let from = u.pos + vec2(0.0, -10.0);
                                 let dir = (e.pos - from).normalize_or_zero();
                                 for i in 0..2 {
@@ -944,6 +964,7 @@ impl Battle {
                                 }
                             }
                             UnitKind::Hero(CardKind::FireMage) => {
+                                play_at(Sfx::FireCast, u.pos);
                                 let from = u.pos + vec2(0.0, -14.0);
                                 projectiles.push(Projectile {
                                     kind: ProjKind::Fire,
@@ -958,17 +979,20 @@ impl Battle {
                             }
                             UnitKind::Hero(CardKind::Barbarian) => {
                                 hit_enemy(e, dmg);
+                                play_at(Sfx::HeavyHit, e.pos);
                                 curse_at = Some(e.pos);
                                 stomp = rng.chance(BARBARIAN_STUN.0);
                                 effects.push(Effect { kind: EffectKind::Puff(16.0), pos: e.pos, t: 0.0, dur: 0.3 });
                             }
                             UnitKind::Hero(CardKind::Mage) => {
                                 hit_enemy(e, dmg);
+                                play_at(Sfx::MageCast, e.pos);
                                 curse_at = Some(e.pos);
                                 effects.push(Effect { kind: EffectKind::Pentagram, pos: e.pos, t: 0.0, dur: 0.35 });
                             }
                             _ => {
                                 hit_enemy(e, dmg);
+                                play_at(if u.is_summoner() { Sfx::SummonerCast } else { Sfx::SwordHit }, e.pos);
                                 curse_at = Some(e.pos);
                                 effects.push(Effect { kind: EffectKind::Slash, pos: e.pos, t: 0.0, dur: 0.2 });
                             }
@@ -982,6 +1006,7 @@ impl Battle {
                             let t = u.stun_s * if e.kind.is_boss() { BOSS_STUN } else { 1.0 };
                             e.stun = e.stun.max(t);
                         }
+                        play_at(Sfx::Stomp, u.pos);
                         effects.push(Effect { kind: EffectKind::Stomp, pos: u.pos, t: 0.0, dur: 0.5 });
                     }
                 }
@@ -1073,6 +1098,7 @@ impl Battle {
                     e.cooldown = ENEMY_ATTACK_DELAY;
                     t.hp -= s.dmg;
                     t.flash = 0.15;
+                    play_at(if e.kind.is_boss() { Sfx::BossAttack } else { Sfx::SlimeHit }, t.pos);
                     if e.kind == EnemyKind::ElderBeholder {
                         effects.push(Effect { kind: EffectKind::Gaze(t.pos), pos: e.pos, t: 0.0, dur: 0.35 });
                     }
@@ -1159,6 +1185,7 @@ impl Battle {
             if persp_dist(p.pos, e.pos) <= step.max(6.0) {
                 hit_enemy(e, p.dmg);
                 let c = e.pos;
+                play_at(if p.kind == ProjKind::Fire { Sfx::FireHit } else { Sfx::ArrowHit }, c);
                 let id = e.id;
                 if p.kind == ProjKind::Fire {
                     for o in enemies.iter_mut() {
@@ -1185,6 +1212,7 @@ impl Battle {
             if e.hp <= 0.0 {
                 gained += e.kind.stats().reward;
                 puffs.push((e.pos, e.radius()));
+                play_at(if e.kind.is_boss() { Sfx::BossDeath } else { Sfx::SlimeDeath }, e.pos);
                 false
             } else {
                 true
@@ -1206,6 +1234,7 @@ impl Battle {
         }
         if self.units.iter().any(|u| u.is_summoner() && u.hp <= 0.0) {
             self.outcome = Some(Outcome::Lost);
+            play(Sfx::Defeat);
             return;
         }
         let mut dead = Vec::new();
@@ -1220,6 +1249,7 @@ impl Battle {
         for (id, p) in dead {
             self.flows.retain(|(i, _)| *i != id);
             self.fx(EffectKind::Puff(14.0), p, 0.5);
+            play_at(Sfx::HeroLost, p);
         }
     }
 }
@@ -1270,5 +1300,6 @@ pub fn curse_area(enemies: &mut [Enemy], effects: &mut Vec<Effect>, center: Vec2
             curse_enemy(e, stacks);
         }
     }
+    play_at(Sfx::Curse, center);
     effects.push(Effect { kind: EffectKind::CurseArea, pos: center, t: 0.0, dur: 0.4 });
 }

@@ -77,6 +77,9 @@ pub fn button(r: Rect, label: &str, mouse: Vec2, clicked: bool, enabled: bool) -
     let size = if r.h < 26.0 { 16.0 } else { 20.0 };
     let tc = if enabled { PARCHMENT } else { Color::new(0.75, 0.70, 0.62, 1.0) };
     text_c(label, r.x + r.w / 2.0, r.y + r.h / 2.0 + size * 0.3, size, tc);
+    if hover && clicked {
+        crate::audio::play(crate::audio::Sfx::Click);
+    }
     hover && clicked
 }
 

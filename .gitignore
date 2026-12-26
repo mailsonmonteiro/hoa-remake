@@ -5,3 +5,5 @@ target/
 .DS_Store
 __pycache__/
 originals-2021/
+# Bought sounds: used by the build, never published here.
+/hoa-audio/

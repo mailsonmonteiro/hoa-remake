@@ -1,6 +1,7 @@
 //! Heroes of Arcana, Rust remake. First playable slice.
 
 mod ambient;
+mod audio;
 mod battle;
 mod between;
 mod data;
@@ -11,6 +12,7 @@ mod progression;
 mod rng;
 mod run;
 mod scenery;
+mod sound_ui;
 mod sprites;
 #[cfg(all(feature = "shots", not(target_arch = "wasm32")))]
 mod shots;
@@ -21,6 +23,7 @@ mod waves_table;
 #[cfg(test)]
 mod sim_tests;
 
+use audio::{Sfx, Track, play};
 use battle::{Outcome, UnitKind};
 use data::*;
 use draw::*;
@@ -38,7 +41,7 @@ fn window_conf() -> Conf {
     }
 }
 
-#[derive(PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 enum Screen {
     Title,
     Play,
@@ -83,6 +86,23 @@ impl App {
         self.selected_hero = None;
         self.paused = false;
         self.end_timer = 0.0;
+    }
+}
+
+/// The music for what's on screen. Silence once a stage is decided, so its
+/// closing sound stands alone; the menu music comes back with the prizes.
+fn track(app: &App) -> Option<Track> {
+    let battle = app.run.as_ref().filter(|r| app.screen == Screen::Play && r.phase == Phase::Battle);
+    let Some((run, b)) = battle.and_then(|r| r.battle.as_ref().map(|b| (r, b))) else {
+        return Some(Track::Menu);
+    };
+    if b.outcome.is_some() {
+        return None;
+    }
+    // The boss brings its own music when it walks in, and keeps it to the end.
+    match boss_of(run.stage) {
+        Some(boss) if b.boss_waiting.is_none() => Some(Track::Boss(boss)),
+        _ => Some(Track::Battle),
     }
 }
 
@@ -172,6 +192,8 @@ async fn main() {
     .ok();
 
     let mut app = App::new();
+    let mut sound = audio::Player::new((miniquad::date::now() * 1000.0) as u64);
+    let mut sound_ui = sound_ui::SoundUi::default();
     let obstacles = obstacles();
     #[cfg(all(feature = "shots", not(target_arch = "wasm32")))]
     let mut shot = (0usize, 0u32);
@@ -199,6 +221,8 @@ async fn main() {
         let mouse = vec2((mx - ox) / scale, (my - oy) / scale);
         let click = is_mouse_button_pressed(MouseButton::Left);
         let rclick = is_mouse_button_pressed(MouseButton::Right);
+        let in_battle = app.screen == Screen::Play && app.run.as_ref().is_some_and(|r| r.phase == Phase::Battle);
+        let click = if audio::Player::has_sound() { sound_ui.input(&mut sound, in_battle, mouse, click) } else { click };
         let dt = get_frame_time().min(1.0 / 20.0);
         app.time += dt;
         ambient::tick(&obstacles, dt);
@@ -215,6 +239,11 @@ async fn main() {
             Screen::Play => play_screen(&mut app, &obstacles, mouse, click, rclick, dt),
             Screen::Results => results_screen(&mut app, &obstacles, mouse, click),
         }
+        if audio::Player::has_sound() {
+            sound_ui.draw(sound.settings, in_battle, mouse);
+        }
+        let quiet = in_battle && app.paused;
+        sound.frame(get_time(), track(&app), quiet, in_battle && app.fast);
 
         if let Some((msg, t)) = app.toast.as_mut() {
             *t -= dt;
@@ -264,7 +293,7 @@ fn title_screen(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: bool)
         "Unspent Arcana turns into crystals, with 20% more for battle fervor. Wells pay no extra.",
         "Clear 9 stages, with a boss at 3, 6 and 9. Score: every crystal you collect.",
         "Pick a card and press Discard (or D) to put it under your deck and draw another.",
-        "Keys: 1-7 cards, Esc cancel, Space pause, F/S speed 20x, N start, M map motion.",
+        "Keys: 1-7 cards, Esc cancel, Space pause, F/S speed 20x, N start, M map motion, Q sound off.",
     ];
     for (i, l) in lines.iter().enumerate() {
         text_c(l, 400.0, 256.0 + i as f32 * 23.0, 18.0, Color::new(0.95, 0.93, 0.85, 1.0));
@@ -360,6 +389,7 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
         if is_key_pressed(*k) && i < b.hand.len() {
             app.selected_card = if app.selected_card == Some(i) { None } else { Some(i) };
             app.selected_hero = None;
+            play(Sfx::CardPick);
         }
     }
     if (is_key_pressed(KeyCode::N) || is_key_pressed(KeyCode::Enter)) && b.outcome.is_none() {
@@ -623,6 +653,7 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
             if let Some(i) = hovered_card {
                 app.selected_card = if app.selected_card == Some(i) { None } else { Some(i) };
                 app.selected_hero = None;
+                play(Sfx::CardPick);
             } else if in_field {
                 if let Some(i) = app.selected_card {
                     let kind = b.hand[i].kind;
@@ -692,6 +723,9 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
             run.finish_stage();
             if run.result.is_some() {
                 app.screen = Screen::Results;
+                if run.result == Some(Outcome::Won) {
+                    play(Sfx::Victory);
+                }
             }
         }
     }

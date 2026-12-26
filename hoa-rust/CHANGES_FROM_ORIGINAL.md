@@ -289,6 +289,24 @@ This file only covers the remake's changes.
 - `Unit::since_collect` (src/battle.rs) is set at that moment, for the sound too.
 - Art: hoa-art/sheets-cleric. Code and tests: src/sprites.rs.
 
+### 21. Sound and music (2026-12-26)
+- Original: sounds and a few tracks in the 2021 version.
+- Remake: 31 moments have a sound, each on the frame it belongs to: a blow on
+  the drawn hit, Arcana as the Cleric's jump peaks, a shot as it leaves the
+  bow and again as it lands. Repeats vary a little in pitch and share a limit,
+  so a crowded fight stays clear.
+- Music: one track for the menus and the map, one for battle, and one for each
+  boss from the moment it walks in. Tracks fade into each other.
+- Speaker button (or Q) mutes, the button beside it has one slider for music
+  and one for effects, and the browser remembers them. Pausing silences the
+  battle, and a hidden tab makes no sound.
+- Looks and sound only: no rule or number changes.
+- The sounds are bought, so they aren't in this repo. A build without them is
+  silent and otherwise the same (see hoa-rust/build.rs).
+- Code: src/audio.rs, src/sound_ui.rs, web/hoa_audio.js, build.rs,
+  tools/import_sounds.py. Tests: src/audio.rs, src/sim_tests.rs,
+  tools/test_audio.mjs.
+
 Changes 5 to 15: the numbers the designer didn't set are starting values, marked
 START in hoa-source/hoa_balance.yaml under `progression`. Characters
 and artifacts are drawn in code, and evolved heroes carry a gold star. Code: src/progression.rs, src/run.rs,
@@ -304,4 +322,4 @@ These came before this log started and are listed so nothing is hidden.
 - Curse: the -0.5 resistance is applied after the hit lands.
 - The in-stage upgrade button was left out at first; change 13 brought it
   back. In the 2023 file both it and the sacrifice button are switched off.
-- Placeholder art drawn from shapes; no audio yet.
+- Placeholder art drawn from shapes; no audio yet (change 21 added it).
