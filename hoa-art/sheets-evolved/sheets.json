@@ -1,0 +1,294 @@
+{
+ "_about": "Evolved heroes (Hunter, Barbarian, Fire Mage) in the layout of hoa-art/sheets-8dir. Each hero has a body sheet (hero, weapon, swoosh, shadow, dust at the feet, charge-up glow) and separate attack-effect sheets drawn aimed to the right. Every cell is the full 700x700 animation frame scaled to the cell; frames run left to right, top to bottom and count from 0. Effects marked rotates:true can be turned about 'pivot' to the aim direction (or drawn from 'start'); effects marked rotates:false must stay upright and only be moved, with 'start' as the point on the ground they sit on. Effects whose 'what' begins with PROJECTILE are the drawn arrow or fireball flying away; the game's real projectile replaces them. When the hero is flipped horizontally, mirror the effect x positions too. first_frame..last_frame is the range of cells that are not empty. No idle clips exist for these heroes.",
+ "cell": [
+  256,
+  256
+ ],
+ "source_frame_px": 700,
+ "scale": 0.36571,
+ "frame_index_base": 0,
+ "directions": 8,
+ "heroes": {
+  "hunter": {
+   "body": {
+    "file": "hunter_body.png"
+   },
+   "animation": "Basic attack",
+   "cell": [
+    256,
+    256
+   ],
+   "columns": 8,
+   "rows": 3,
+   "frames": 24,
+   "fps": 20,
+   "loops": true,
+   "hit_frames": [
+    9,
+    13
+   ],
+   "feet_anchor": [
+    109.7,
+    209.6
+   ],
+   "body_height": 75.3,
+   "faces": "right; flip horizontally to face left",
+   "effects": [
+    {
+     "file": "hunter_fx_arrow.png",
+     "rotates": true,
+     "what": "PROJECTILE: the arrow in flight with its streak, flying right; one for each of the two shots. Leave it out if the game draws its own arrow",
+     "start": [
+      [
+       175.5,
+       184.0
+      ],
+      [
+       175.5,
+       184.0
+      ]
+     ],
+     "start_per_hit_frame": [
+      9,
+      13
+     ],
+     "first_frame": 9,
+     "last_frame": 15,
+     "pivot": [
+      109.7,
+      175.5
+     ]
+    },
+    {
+     "file": "hunter_fx_rotate.png",
+     "rotates": true,
+     "what": "release flash (star) and two small puffs at the bow, no arrow",
+     "start": [
+      [
+       163.8,
+       184.0
+      ],
+      [
+       163.8,
+       184.0
+      ]
+     ],
+     "start_per_hit_frame": [
+      9,
+      13
+     ],
+     "first_frame": 9,
+     "last_frame": 18,
+     "pivot": [
+      109.7,
+      175.5
+     ]
+    }
+   ],
+   "source_frames": [
+    1,
+    4,
+    7,
+    10,
+    13,
+    16,
+    19,
+    22,
+    25,
+    28,
+    31,
+    34,
+    37,
+    41,
+    43,
+    46,
+    49,
+    52,
+    55,
+    58,
+    61,
+    64,
+    67,
+    70
+   ]
+  },
+  "barbarian": {
+   "body": {
+    "file": "barbarian_body.png"
+   },
+   "animation": "Basic attack",
+   "cell": [
+    256,
+    256
+   ],
+   "columns": 8,
+   "rows": 4,
+   "frames": 26,
+   "fps": 20,
+   "loops": true,
+   "hit_frames": [
+    13
+   ],
+   "feet_anchor": [
+    109.7,
+    209.6
+   ],
+   "body_height": 86.6,
+   "faces": "right; flip horizontally to face left",
+   "effects": [
+    {
+     "file": "barbarian_fx_upright.png",
+     "rotates": false,
+     "what": "ground slam where the axe lands: impact star, cracks, two rings, dust and flying rocks",
+     "start": [
+      [
+       197.5,
+       214.3
+      ]
+     ],
+     "start_per_hit_frame": [
+      13
+     ],
+     "first_frame": 13,
+     "last_frame": 24
+    }
+   ],
+   "source_frames": [
+    1,
+    4,
+    7,
+    10,
+    13,
+    16,
+    19,
+    22,
+    25,
+    28,
+    31,
+    34,
+    37,
+    39,
+    43,
+    46,
+    49,
+    52,
+    55,
+    58,
+    61,
+    64,
+    67,
+    70,
+    73,
+    76
+   ]
+  },
+  "fire_mage": {
+   "body": {
+    "file": "fire_mage_body.png"
+   },
+   "animation": "Basic attack",
+   "cell": [
+    256,
+    256
+   ],
+   "columns": 8,
+   "rows": 3,
+   "frames": 24,
+   "fps": 20,
+   "loops": true,
+   "hit_frames": [
+    13
+   ],
+   "feet_anchor": [
+    109.7,
+    209.6
+   ],
+   "body_height": 90.8,
+   "faces": "right; flip horizontally to face left",
+   "effects": [
+    {
+     "file": "fire_mage_fx_fireball.png",
+     "rotates": true,
+     "what": "PROJECTILE: the fireball in flight with its streak, flying right. Leave it out if the game draws its own fireball",
+     "start": [
+      [
+       188.7,
+       174.1
+      ]
+     ],
+     "start_per_hit_frame": [
+      13
+     ],
+     "first_frame": 13,
+     "last_frame": 16,
+     "pivot": [
+      109.7,
+      175.5
+     ]
+    },
+    {
+     "file": "fire_mage_fx_rotate.png",
+     "rotates": true,
+     "what": "release flash (star), ring and flame sparks at the staff, no fireball",
+     "start": [
+      [
+       177.0,
+       174.1
+      ]
+     ],
+     "start_per_hit_frame": [
+      13
+     ],
+     "first_frame": 13,
+     "last_frame": 22,
+     "pivot": [
+      109.7,
+      175.5
+     ]
+    },
+    {
+     "file": "fire_mage_fx_upright.png",
+     "rotates": false,
+     "what": "five small flames on the ground after the shot; drawn in a row running right from the start point for about 56 cell px",
+     "start": [
+      [
+       160.9,
+       212.1
+      ]
+     ],
+     "start_per_hit_frame": [
+      13
+     ],
+     "first_frame": 14,
+     "last_frame": 21
+    }
+   ],
+   "source_frames": [
+    1,
+    4,
+    7,
+    10,
+    13,
+    16,
+    19,
+    22,
+    25,
+    28,
+    31,
+    34,
+    37,
+    41,
+    43,
+    46,
+    49,
+    52,
+    55,
+    58,
+    61,
+    64,
+    67,
+    70
+   ]
+  }
+ }
+}
