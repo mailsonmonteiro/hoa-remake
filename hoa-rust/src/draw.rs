@@ -131,7 +131,7 @@ pub fn unit_color(kind: UnitKind) -> Color {
         UnitKind::Hero(CardKind::Hunter) => Color::new(0.62, 0.50, 0.28, 1.0),
         UnitKind::Hero(CardKind::Barbarian) => Color::new(0.90, 0.42, 0.34, 1.0),
         UnitKind::Hero(CardKind::FireMage) => Color::new(0.98, 0.52, 0.22, 1.0),
-        UnitKind::Hero(k) => crate::alchemy_art::body(k).unwrap_or(Color::new(0.96, 0.95, 0.90, 1.0)),
+        UnitKind::Hero(k) => crate::alchemy_art::body(k).or_else(|| crate::jester_art::body(k)).unwrap_or(Color::new(0.96, 0.95, 0.90, 1.0)),
         UnitKind::Ally(_) => Color::new(0.93, 0.90, 0.80, 1.0),
     }
 }
@@ -167,6 +167,7 @@ pub fn draw_hero_shape(kind: UnitKind, pos: Vec2, r: f32, facing: Vec2, flash: f
     ball(pos, r, body, facing, flash);
     // Props on top.
     match kind {
+        UnitKind::Hero(k) if k.base_form() == CardKind::Jester => crate::jester_art::wear(k, pos, r, facing),
         UnitKind::Hero(CardKind::Archer) => {
             draw_triangle(
                 vec2(pos.x - r * 1.05, pos.y - r * 0.25),
@@ -414,7 +415,10 @@ pub fn draw_enemy(e: &Enemy, target: Option<Vec2>, speed: f32) {
     }
 }
 
-pub fn draw_projectile(p: &Projectile) {
+pub fn draw_projectile(p: &Projectile, time: f32) {
+    if crate::jester_art::draw_projectile(p, time) {
+        return;
+    }
     match p.kind {
         ProjKind::Arrow => {
             let tail = p.pos - p.dir * 14.0;
@@ -429,11 +433,12 @@ pub fn draw_projectile(p: &Projectile) {
             }
             draw_circle(p.pos.x, p.pos.y, 3.5, Color::new(1.0, 0.95, 0.6, 1.0));
         }
+        ProjKind::Star | ProjKind::Card(_) => {}
     }
 }
 
 pub fn draw_effect(e: &Effect) {
-    if crate::alchemy_art::draw_effect(e) {
+    if crate::alchemy_art::draw_effect(e) || crate::jester_art::draw_effect(e) {
         return;
     }
     let k = e.t / e.dur;
@@ -517,7 +522,7 @@ pub fn draw_effect(e: &Effect) {
             draw_circle_lines(e.pos.x, e.pos.y, 30.0 * (1.0 - k) + 10.0, 3.0, Color::new(0.6, 0.85, 1.0, a));
         }
         // Change 26, drawn above.
-        EffectKind::Shatter(_) | EffectKind::Grow | EffectKind::Rise => {}
+        EffectKind::Shatter(_) | EffectKind::Grow | EffectKind::Rise | EffectKind::Blast(..) | EffectKind::Loot(_) => {}
     }
 }
 

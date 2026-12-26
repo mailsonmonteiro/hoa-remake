@@ -75,6 +75,11 @@ sounds! {
     Roots            "slam"          0.24  1.35  0.08  0.12  2;
     TreeGrows        "spell"         0.34  0.75  0.05  0.20  2;
     DeadRise         "curse"         0.30  0.80  0.06  0.15  2;
+    CardThrow        "bow_shot"      0.42  1.15  0.05  0.05  2;
+    MalletHit        "sword_hit"     0.46  0.88  0.12  0.06  3;
+    Blunderbuss      "fire_hit"      0.55  0.72  0.06  0.12  2;
+    StarThrow        "bow_shot"      0.26  1.45  0.08  0.06  3;
+    Loot             "arcana"        0.40  1.30  0.05  0.08  3;
     LevelUp          "level_up"      0.55  1.00  0.03  0.10  2;
     Evolve           "level_up"      0.70  0.85  0.02  0.10  1;
     WaveStart        "wave_start"    0.60  1.00  0.02  2.00  1;

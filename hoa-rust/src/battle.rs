@@ -5,6 +5,7 @@
 
 use crate::audio::{Sfx, play, play_at};
 use crate::alchemy::Alchemy;
+use crate::jester::{JESTER_SPREAD, JESTER_SPREAD_LEVEL, OUTLAW_STEAL};
 use crate::data::*;
 use crate::map::*;
 use crate::stages::{MAX_SPAWNS, StageMap};
@@ -65,6 +66,8 @@ pub struct Unit {
     /// A Hunter's critical multiplier and a Barbarian's stun, which levels raise.
     pub crit_x: f32,
     pub stun_s: f32,
+    /// Jester: how far a blow can fall under or over `dmg` (change 27).
+    pub spread: f32,
     /// Damage an Endurance flask's shield still takes for it (change 26).
     pub guard: f32,
     /// Trees and skeletons: seconds left, and whose they are.
@@ -131,6 +134,7 @@ impl Unit {
         }
         self.hp = self.max_hp;
         self.hit_frame = s.hit_frame;
+        self.spread = 0.0;
         // It strikes at once, like a hero just summoned.
         self.cooldown = 0.0;
         self.anim = None;
@@ -157,6 +161,9 @@ impl Unit {
             self.stun_s += g.stun_add;
             self.crit_x *= g.crit_x;
         }
+        if k == CardKind::Jester {
+            self.spread += JESTER_SPREAD_LEVEL;
+        }
     }
 }
 
@@ -180,6 +187,8 @@ pub struct Enemy {
     pub stun: f32,
     /// Seconds a Druid's roots still hold it: it can hit but not walk.
     pub root: f32,
+    /// An Outlaw has already stolen from it.
+    pub robbed: bool,
     /// Share of damage an Elder Beholder nearby takes off.
     pub shield: f32,
     /// Boss skills: quarters of health lost (Slime King), heal timer (Skull Lord).
@@ -205,6 +214,7 @@ impl Enemy {
             attacking: false,
             stun: 0.0,
             root: 0.0,
+            robbed: false,
             shield: 0.0,
             quarters: 0,
             skill_cd: SKULL_HEAL.2,
@@ -230,6 +240,9 @@ impl Enemy {
 pub enum ProjKind {
     Arrow,
     Fire,
+    /// Change 27: an Outlaw's star, and the card a Jester throws.
+    Star,
+    Card(CardKind),
 }
 
 #[derive(Clone, Debug)]
@@ -268,6 +281,9 @@ pub enum EffectKind {
     Shatter(Option<CardKind>),
     Grow,
     Rise,
+    /// Change 27: a Pirate's shot (direction, range), and what a kill pays.
+    Blast(Vec2, f32),
+    Loot(i32),
 }
 
 #[derive(Clone, Debug)]
@@ -336,6 +352,8 @@ pub struct Battle {
     pub hero_free: bool,
     second_life: bool,
     pub kills: usize,
+    /// Crystals the Pirates made this stage, paid when it is cleared.
+    pub plunder: i32,
     pub arcana_spent: i32,
     pub grid: Grid,
     pub obstacles: Vec<Obstacle>,
@@ -405,6 +423,7 @@ impl Battle {
             second_life: mods.second_life,
             mods: mods.clone(),
             kills: 0,
+            plunder: 0,
             arcana_spent: 0,
             grid,
             obstacles,
@@ -460,6 +479,7 @@ impl Battle {
             level: 0,
             crit_x: HUNTER_CRIT.1,
             stun_s: BARBARIAN_STUN.2,
+            spread: if kind == UnitKind::Hero(CardKind::Jester) { JESTER_SPREAD } else { 0.0 },
             guard: 0.0,
             life: f32::INFINITY,
             owner: 0,
@@ -723,9 +743,10 @@ impl Battle {
         // drawn from the end, so its bottom is the start.
         let Some(new) = self.deck.pop() else { return false };
         let old = std::mem::replace(&mut self.hand[idx], new);
-        self.deck.insert(0, old);
         self.discard_wait = DISCARD_WAIT;
         play(Sfx::CardDiscard);
+        self.throw_card(&old);
+        self.deck.insert(0, old);
         true
     }
 
@@ -930,7 +951,7 @@ impl Battle {
     }
 
     fn update_units(&mut self, dt: f32) {
-        let Battle { units, enemies, projectiles, effects, rings, arcana, rng, mods, alchemy, .. } = self;
+        let Battle { units, enemies, projectiles, effects, rings, arcana, rng, mods, alchemy, plunder, .. } = self;
         for u in units.iter_mut() {
             u.flash = (u.flash - dt).max(0.0);
 
@@ -987,6 +1008,7 @@ impl Battle {
                     u.hit_done = true;
                     let mut curse_at: Option<Vec2> = None;
                     let mut stomp = false;
+                    let mut shot_at: Option<Vec2> = None;
                     if let Some(e) = u.target.and_then(|id| enemies.iter_mut().find(|e| e.id == id && e.hp > 0.0)) {
                         let dmg = u.dmg.max(0.0);
                         match u.kind {
@@ -1054,6 +1076,30 @@ impl Battle {
                                 curse_at = Some(e.pos);
                                 play_at(Sfx::Roots, e.pos);
                             }
+                            UnitKind::Hero(CardKind::Jester) => {
+                                hit_enemy(e, crate::jester::roll(dmg, u.spread, rng));
+                                play_at(Sfx::MalletHit, e.pos);
+                                curse_at = Some(e.pos);
+                                effects.push(Effect { kind: EffectKind::Puff(9.0), pos: e.pos, t: 0.0, dur: 0.25 });
+                            }
+                            UnitKind::Hero(CardKind::Pirate) => {
+                                shot_at = Some(e.pos);
+                                curse_at = Some(e.pos);
+                            }
+                            UnitKind::Hero(CardKind::Outlaw) => {
+                                play_at(Sfx::StarThrow, u.pos);
+                                let from = u.pos + vec2(0.0, -12.0);
+                                projectiles.push(Projectile {
+                                    kind: ProjKind::Star,
+                                    pos: from,
+                                    dir: (e.pos - from).normalize_or_zero(),
+                                    speed: 600.0,
+                                    dmg,
+                                    target: e.id,
+                                    curse: u.curse_stacks,
+                                    done: false,
+                                });
+                            }
                             UnitKind::Hero(CardKind::Mage) => {
                                 hit_enemy(e, dmg);
                                 play_at(Sfx::MageCast, e.pos);
@@ -1067,6 +1113,9 @@ impl Battle {
                                 effects.push(Effect { kind: EffectKind::Slash, pos: e.pos, t: 0.0, dur: 0.2 });
                             }
                         }
+                    }
+                    if let Some(aim) = shot_at {
+                        crate::jester::blast(u, aim, enemies, effects, plunder);
                     }
                     if let Some(c) = curse_at {
                         curse_area(enemies, effects, c, u.curse_stacks);
@@ -1249,7 +1298,7 @@ impl Battle {
     }
 
     fn update_projectiles(&mut self, dt: f32) {
-        let Battle { projectiles, enemies, effects, .. } = self;
+        let Battle { projectiles, enemies, effects, arcana, .. } = self;
         for p in projectiles.iter_mut() {
             // Homing arrow at 600 px/s; it vanishes if its target dies.
             let Some(e) = enemies.iter_mut().find(|e| e.id == p.target && e.hp > 0.0) else {
@@ -1262,6 +1311,11 @@ impl Battle {
                 hit_enemy(e, p.dmg);
                 let c = e.pos;
                 play_at(if p.kind == ProjKind::Fire { Sfx::FireHit } else { Sfx::ArrowHit }, c);
+                if p.kind == ProjKind::Star && !e.robbed {
+                    e.robbed = true;
+                    *arcana += OUTLAW_STEAL;
+                    effects.push(Effect { kind: EffectKind::Text(format!("+{OUTLAW_STEAL}")), pos: c + vec2(0.0, -16.0), t: 0.0, dur: 0.8 });
+                }
                 let id = e.id;
                 if p.kind == ProjKind::Fire {
                     for o in enemies.iter_mut() {

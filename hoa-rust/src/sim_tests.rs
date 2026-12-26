@@ -33,6 +33,28 @@ struct Skill {
     levels: Levels,
     discard: bool,
     brew: Brew,
+    /// The same for the Jester line (change 27).
+    jest: Brew,
+}
+
+impl Skill {
+    fn view(&self, k: CardKind) -> Brew {
+        match k.base_form() {
+            CardKind::Alchemist => self.brew,
+            CardKind::Jester => self.jest,
+            _ => Brew::Any,
+        }
+    }
+    fn loves(&self, k: CardKind) -> bool {
+        matches!(self.view(k), Brew::Favor | Brew::Only(_))
+    }
+    fn bans(&self, k: CardKind) -> bool {
+        match self.view(k) {
+            Brew::Avoid => true,
+            Brew::Only(one) => k.is_evolution() && k != one,
+            _ => false,
+        }
+    }
 }
 
 /// What the bot thinks of the Alchemist and its evolutions (change 26).
@@ -46,10 +68,6 @@ enum Brew {
     Only(CardKind),
 }
 
-fn is_brew(k: CardKind) -> bool {
-    k.base_form() == CardKind::Alchemist
-}
-
 /// Damage a second as the bot sees it. A flask's puddle counts, for a monster
 /// and a half.
 fn hurts(k: crate::battle::UnitKind, dmg: f32, delay: f32) -> f32 {
@@ -58,17 +76,29 @@ fn hurts(k: crate::battle::UnitKind, dmg: f32, delay: f32) -> f32 {
             let extra = dmg - base_hero(CardKind::Alchemist).dmg;
             (dmg + (crate::alchemy::PUDDLE.0 + extra * crate::alchemy::PUDDLE_BONUS) * crate::alchemy::PUDDLE.1) * 1.5
         }
+        // The cone often catches two.
+        crate::battle::UnitKind::Hero(CardKind::Pirate) => dmg * 1.6,
         _ => dmg,
     };
     per_blow.max(0.0) / (delay + 0.483)
 }
 
-const FULL: Skill = Skill { levels: Levels::Keen, discard: true, brew: Brew::Any };
+const FULL: Skill = Skill { levels: Levels::Keen, discard: true, brew: Brew::Any, jest: Brew::Any };
 
 /// Swaps the least useful card while better ones are still in the deck.
 fn bot_discard(b: &mut Battle) {
     if !b.can_discard() {
         return;
+    }
+    // With a Jester out, whatever can't be played now is a weapon.
+    let jesters = b.units.iter().any(|u| matches!(u.kind, crate::battle::UnitKind::Hero(k) if k.base_form() == CardKind::Jester));
+    if jesters && !b.enemies.is_empty() {
+        let spare = |c: &Card| !matches!(c.kind, CardKind::Thunder | CardKind::Cure) && !b.can_afford(c) || c.kind.is_evolution() && b.evolvable(c.kind).next().is_none();
+        let throw = |i: &usize| crate::jester::throw_damage(&b.hand[*i]);
+        if let Some(i) = (0..b.hand.len()).filter(|&i| spare(&b.hand[i])).max_by(|x, y| throw(x).total_cmp(&throw(y))) {
+            b.discard(i);
+            return;
+        }
     }
     let good = |b: &Battle, c: &Card| c.kind.is_fighter() || b.evolvable(c.kind).next().is_some();
     if b.hand.iter().any(|c| good(b, c)) || !b.deck.iter().any(|c| good(b, c)) {
@@ -264,13 +294,7 @@ fn best_fighter(run: &Run, fits: impl Fn(&Card) -> bool) -> Option<usize> {
         })
 }
 
-fn between(run: &mut Run, style: Style, brew: Brew, rng: &mut Rng) {
-    let loves = matches!(brew, Brew::Favor | Brew::Only(_));
-    let bans = |k: CardKind| match brew {
-        Brew::Avoid => is_brew(k),
-        Brew::Only(one) => is_brew(k) && k.is_evolution() && k != one,
-        _ => false,
-    };
+fn between(run: &mut Run, style: Style, skill: Skill, rng: &mut Rng) {
     match run.phase {
         Phase::Maiden => {
             let i = match style {
@@ -284,8 +308,8 @@ fn between(run: &mut Run, style: Style, brew: Brew, rng: &mut Rng) {
                 return run.skip_prize();
             }
             let score = |p: &Prize| match p {
-                Prize::Card(k) if bans(*k) => 0,
-                Prize::Card(CardKind::Alchemist) if loves => 97,
+                Prize::Card(k) if skill.bans(*k) => 0,
+                Prize::Card(k) if skill.loves(*k) => 97,
                 Prize::Card(k) if k.is_fighter() => 90,
                 Prize::Card(CardKind::Thunder) => 60,
                 Prize::Card(CardKind::Cleric) => 40,
@@ -351,21 +375,21 @@ fn between(run: &mut Run, style: Style, brew: Brew, rng: &mut Rng) {
                     if v.npc == Npc::Centaur && style == Style::Sensible {
                         // The Barbarian hits hardest.
                         use CardKind::*;
-                        let order = [Barbarian, Necromancer, FireMage, Druid, Hunter];
+                        let order = [Barbarian, Necromancer, FireMage, Pirate, Outlaw, Druid, Hunter];
                         let rank = |i: &usize| match v.wares[*i] {
-                            Some(Ware::Card(k)) if loves && is_brew(k) => 0,
+                            Some(Ware::Card(k)) if skill.loves(k) => 0,
                             Some(Ware::Card(k)) => 1 + order.iter().position(|o| *o == k).unwrap_or(9),
                             _ => 99,
                         };
                         wares.sort_by_key(rank);
                     }
-                    if v.npc == Npc::Trainer && loves {
-                        wares.sort_by_key(|&i| !matches!(v.wares[i], Some(Ware::Card(CardKind::Alchemist))));
+                    if v.npc == Npc::Trainer {
+                        wares.sort_by_key(|&i| !matches!(v.wares[i], Some(Ware::Card(k)) if skill.loves(k)));
                     }
                     for i in wares {
                         let have = |k: CardKind| run.deck.iter().filter(|c| c.kind == k).count();
                         let good = match v.wares[i] {
-                            Some(Ware::Card(k)) if bans(k) => false,
+                            Some(Ware::Card(k)) if skill.bans(k) => false,
                             // No more evolutions than heroes to play them on.
                             Some(Ware::Card(k)) if k.is_evolution() => {
                                 k.base_form().evolutions().iter().map(|e| have(*e)).sum::<usize>() < have(k.base_form())
@@ -420,7 +444,7 @@ fn bot_plays(mut run: Run, style: Style, skill: Skill) -> Run {
             }
             run.finish_stage();
         } else {
-            between(&mut run, style, skill.brew, &mut rng);
+            between(&mut run, style, skill, &mut rng);
         }
     }
     run
@@ -547,7 +571,7 @@ fn levels_and_discards_compared() {
     for (levels, discard) in
         [(Levels::Never, false), (Levels::Never, true), (Levels::Rescue, false), (Levels::Keen, false), (Levels::Keen, true)]
     {
-        bot_table(Style::Sensible, Skill { levels, discard, brew: Brew::Any }, n);
+        bot_table(Style::Sensible, Skill { levels, discard, ..FULL }, n);
     }
 }
 
@@ -560,7 +584,7 @@ fn a_run_follows_the_agreed_order() {
         let mut rng = Rng::new(seed);
         let mut dry = 0;
         assert_eq!(run.phase, Phase::Maiden, "the maiden comes before stage 1");
-        between(&mut run, Style::Random, Brew::Any, &mut rng);
+        between(&mut run, Style::Random, FULL, &mut rng);
         for stage in 1..=9 {
             assert_eq!(run.phase, Phase::Battle);
             let b = run.battle.as_mut().unwrap();
@@ -595,7 +619,7 @@ fn a_run_follows_the_agreed_order() {
                     dry = if can && !npcs.contains(&Npc::Centaur) { dry + 1 } else { 0 };
                     assert!(dry <= CENTAUR_WAIT);
                 }
-                between(&mut run, Style::Random, Brew::Any, &mut rng);
+                between(&mut run, Style::Random, FULL, &mut rng);
             }
             seen.retain(|p| *p != Phase::PactPrize);
             let want = if [3, 6].contains(&stage) {
@@ -780,7 +804,7 @@ fn an_evolution_card_turns_a_matching_hero() {
 fn evolving_never_makes_a_hero_weaker() {
     use CardKind::*;
     let horn = Mods::new(&[Artifact::WarHorn, Artifact::WarBanner], &[], None);
-    for (base, to) in [Archer, Warrior, Mage, Alchemist].iter().flat_map(|b| b.evolutions().iter().map(|e| (*b, *e))) {
+    for (base, to) in [Archer, Warrior, Mage, Alchemist, Jester].iter().flat_map(|b| b.evolutions().iter().map(|e| (*b, *e))) {
         for level in 0..=UPGRADE_MAX {
             for (dmg, speed, range, hp) in [(0, 0, 0, 0), (12, 0, 0, 0), (0, 3, 0, 0), (20, 2, 6, 6), (1, 1, 1, 1)] {
                 for spells in [vec![], vec![Endurance, Curse, EagleEyes], vec![EagleEyes; 4], vec![Curse; 3]] {
@@ -871,10 +895,10 @@ fn chiron_sells_evolution_cards() {
     run.take_route(0);
     run.crystals = EVOLVE_PRICE;
     let n = run.deck.len();
-    // The starting deck has no Alchemist, so he shows the other three.
+    // The starting deck has no Alchemist or Jester, so he shows the other three.
     let shows: Vec<CardKind> = run.visit().unwrap().wares.iter().map(|w| if let Some(Ware::Card(k)) = w { *k } else { panic!() }).collect();
     assert_eq!(shows.len(), CENTAUR_SHOWS);
-    assert!(shows.iter().all(|k| k.is_evolution() && !is_brew(*k)), "{shows:?}");
+    assert!(shows.iter().all(|k| k.is_evolution() && !matches!(k.base_form(), CardKind::Alchemist | CardKind::Jester)), "{shows:?}");
     let i = shows.iter().position(|k| *k == CardKind::Barbarian).unwrap();
     assert!(run.buy(i));
     assert_eq!((run.crystals, run.deck.len(), run.deck[n].kind), (0, n + 1, CardKind::Barbarian));
@@ -897,6 +921,27 @@ fn alchemist_line_compared() {
     ] {
         if one.as_deref().is_none_or(|o| o == name) {
             bot_table(Style::Sensible, Skill { brew, ..FULL }, n);
+        }
+    }
+}
+
+/// Runs with the Jester line left out, taken as it comes, and favored (change 27).
+/// The Alchemist line is taken as it comes. `HOA_JEST` runs one of them.
+/// `HOA_RUNS=2000 cargo test --release -- --ignored --nocapture jester_line_compared`
+#[test]
+#[ignore]
+fn jester_line_compared() {
+    let n = std::env::var("HOA_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
+    let one = std::env::var("HOA_JEST").ok();
+    for (name, jest) in [
+        ("avoid", Brew::Avoid),
+        ("any", Brew::Any),
+        ("favor", Brew::Favor),
+        ("pirate", Brew::Only(CardKind::Pirate)),
+        ("outlaw", Brew::Only(CardKind::Outlaw)),
+    ] {
+        if one.as_deref().is_none_or(|o| o == name) {
+            bot_table(Style::Sensible, Skill { jest, ..FULL }, n);
         }
     }
 }

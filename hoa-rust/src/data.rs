@@ -61,6 +61,10 @@ pub enum CardKind {
     Alchemist,
     Druid,
     Necromancer,
+    // REMAKE CHANGE 27: another, with two more.
+    Jester,
+    Pirate,
+    Outlaw,
 }
 
 impl CardKind {
@@ -81,18 +85,22 @@ impl CardKind {
             CardKind::Alchemist => "Alchemist",
             CardKind::Druid => "Druid",
             CardKind::Necromancer => "Necromancer",
+            CardKind::Jester => "Jester",
+            CardKind::Pirate => "Pirate",
+            CardKind::Outlaw => "Outlaw",
         }
     }
 
     pub fn base_cost(self) -> i32 {
         match self {
             CardKind::Archer | CardKind::Warrior | CardKind::Mage | CardKind::Cleric | CardKind::Alchemist => 50,
-            CardKind::Hunter | CardKind::Barbarian | CardKind::FireMage | CardKind::Druid | CardKind::Necromancer => EVOLVE_ARCANA,
+            CardKind::Jester => 40,
+            k if k.is_evolution() => EVOLVE_ARCANA,
             // Costs 1 "sphere" in the file, paid from a legacy counter, not from
             // Arcana: it's free, but you need at least 1 Arcana to pick it.
             CardKind::Thunder => 0,
             CardKind::Cure | CardKind::Endurance | CardKind::Curse => 20,
-            CardKind::EagleEyes => 10,
+            _ => 10,
         }
     }
 
@@ -121,6 +129,7 @@ impl CardKind {
             CardKind::Warrior => &[CardKind::Barbarian],
             CardKind::Mage => &[CardKind::FireMage],
             CardKind::Alchemist => &[CardKind::Druid, CardKind::Necromancer],
+            CardKind::Jester => &[CardKind::Pirate, CardKind::Outlaw],
             _ => &[],
         }
     }
@@ -132,6 +141,7 @@ impl CardKind {
             CardKind::Barbarian => CardKind::Warrior,
             CardKind::FireMage => CardKind::Mage,
             CardKind::Druid | CardKind::Necromancer => CardKind::Alchemist,
+            CardKind::Pirate | CardKind::Outlaw => CardKind::Jester,
             k => k,
         }
     }
@@ -153,6 +163,9 @@ impl CardKind {
             CardKind::Alchemist => "Flasks leave puddles. Spells mix in",
             CardKind::Druid => "Play on an Alchemist: roots and thorn trees",
             CardKind::Necromancer => "Play on an Alchemist: the dead fight for you",
+            CardKind::Jester => "Random blows. Throws the cards you discard",
+            CardKind::Pirate => "Play on a Jester: wide shots, and kills pay crystals",
+            CardKind::Outlaw => "Play on a Jester: fast stars that steal Arcana",
         }
     }
 }
@@ -192,6 +205,10 @@ pub fn base_hero(kind: CardKind) -> HeroStats {
         CardKind::Alchemist => HeroStats { hp: 60.0, dmg: 4.0, delay: 2.2, range: 130.0, regen: 0.0, hit_frame: 20.0 },
         CardKind::Druid => HeroStats { hp: 110.0, dmg: 10.0, delay: 1.8, range: 150.0, regen: 0.0, hit_frame: 20.0 },
         CardKind::Necromancer => HeroStats { hp: 90.0, dmg: 20.0, delay: 1.5, range: 130.0, regen: 0.0, hit_frame: 16.0 },
+        // REMAKE CHANGE 27, START values. The Jester's damage is the middle of its roll; see jester.rs.
+        CardKind::Jester => HeroStats { hp: 80.0, dmg: 9.0, delay: 1.0, range: 80.0, regen: 0.0, hit_frame: 18.0 },
+        CardKind::Pirate => HeroStats { hp: 120.0, dmg: 28.0, delay: 1.5, range: 140.0, regen: 0.0, hit_frame: 16.0 },
+        CardKind::Outlaw => HeroStats { hp: 90.0, dmg: 17.0, delay: 0.7, range: 190.0, regen: 0.0, hit_frame: 12.0 },
         CardKind::Cleric => HeroStats { hp: 60.0, dmg: 0.0, delay: 5.0, range: 0.0, regen: 0.0, hit_frame: 0.0 },
         _ => HeroStats { hp: 0.0, dmg: 0.0, delay: 1.0, range: 0.0, regen: 0.0, hit_frame: 0.0 },
     }
@@ -233,6 +250,10 @@ pub fn level_gain(kind: CardKind) -> Option<LevelGain> {
         CardKind::Alchemist => g(1.0, 1.0, 1.0, 0.9325, 0.0, 1.0),
         CardKind::Druid => g(2.0, 1.0, 1.0675, 1.0, 0.0, 1.0),
         CardKind::Necromancer => g(0.0, 1.135, 1.0, 1.0, 0.0, 1.0),
+        // Its roll widens too: JESTER_SPREAD_LEVEL.
+        CardKind::Jester => g(2.0, 1.0, 1.0, 1.0, 0.0, 1.0),
+        CardKind::Pirate => g(0.0, 1.135, 1.0, 1.0, 0.0, 1.0),
+        CardKind::Outlaw => g(0.0, 1.0, 1.0675, 0.9325, 0.0, 1.0),
         _ => None,
     }
 }

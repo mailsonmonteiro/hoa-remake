@@ -300,6 +300,12 @@ fn spell_art(k: CardKind) -> &'static str {
 /// The picture on a card, without the card: standing on `foot`, inside a box
 /// `w` wide and `h` tall.
 fn card_picture(k: CardKind, foot: Vec2, w: f32, h: f32, tint: Color) {
+    if k.base_form() == CardKind::Jester {
+        // Until its own picture is in: the plain shape in its hat.
+        let r = (h / 3.1).min(w / 3.4);
+        crate::draw::draw_hero_shape(crate::battle::UnitKind::Hero(k), foot - vec2(r * 0.15, r * 1.15), r, vec2(1.0, 0.0), 0.0);
+        return;
+    }
     let name = if k.is_spell() { spell_art(k) } else { hero_art(k) };
     with(name, |t| {
         let s = (w / t.width()).min(h / t.height());
@@ -383,7 +389,8 @@ pub fn card(card: &Card, r: Rect, usable: bool, selected: bool) {
             number(format!("+{CLERIC_DRAW} every 5 s"), 54.0, 52.0);
         } else {
             number(fmt_num(st.range), 35.5, 20.0);
-            number(fmt_num(st.dmg), 55.0, 15.0);
+            let roll = crate::jester::roll_text(kind, st.dmg, crate::jester::JESTER_SPREAD).map(|s| s.replace(" to ", "-"));
+            number(roll.unwrap_or(fmt_num(st.dmg)), 55.0, 17.0);
             number(fmt_short(st.delay), 74.0, 19.5);
         }
     }
@@ -445,7 +452,7 @@ pub fn card_note(card: &Card, foot: Vec2) {
         rows.push(("orb_hp", format!("Health {}", fmt_num(st.hp))));
         if st.dmg > 0.0 {
             rows.push(("orb_range", format!("Range {}", fmt_num(st.range))));
-            rows.push(("orb_dmg", format!("Damage {}", fmt_num(st.dmg))));
+            rows.push(("orb_dmg", format!("Damage {}", crate::jester::roll_text(kind, st.dmg, crate::jester::JESTER_SPREAD).unwrap_or(fmt_num(st.dmg)))));
             rows.push(("orb_speed", format!("Hits every {:.2} s", st.delay)));
         }
     }

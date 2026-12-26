@@ -3,7 +3,6 @@
 use crate::alchemy::*;
 use crate::battle::*;
 use crate::data::*;
-use crate::map::*;
 use crate::progression::*;
 use crate::rng::Rng;
 use macroquad::prelude::{Vec2, vec2};

@@ -3,6 +3,8 @@
 mod alchemy;
 mod alchemy_art;
 mod alchemy_table;
+mod jester;
+mod jester_art;
 mod ambient;
 mod audio;
 mod battle;
@@ -36,6 +38,8 @@ mod waves_table;
 mod sim_tests;
 #[cfg(test)]
 mod alchemy_tests;
+#[cfg(test)]
+mod jester_tests;
 
 use audio::{Sfx, Track, play};
 use battle::{Outcome, UnitKind};
@@ -184,7 +188,10 @@ fn upgrade_tip(u: &battle::Unit) -> String {
     let mut next = u.clone();
     next.level_up();
     let mut s = format!("Full heal, health {:.0} to {:.0}", u.max_hp, next.max_hp);
-    if next.dmg != u.dmg {
+    if let UnitKind::Hero(CardKind::Jester) = u.kind {
+        let of = |u: &battle::Unit| jester::roll_text(CardKind::Jester, u.dmg, u.spread).unwrap_or_default();
+        s += &format!(", damage {} becomes {}", of(u), of(&next));
+    } else if next.dmg != u.dmg {
         s += &format!(", damage {} to {}", fmt_num(u.dmg), fmt_num(next.dmg));
     }
     if next.range != u.range {
@@ -340,7 +347,7 @@ const HELP: [&str; 9] = [
     "Click a hero to upgrade it with Arcana (or press U), or to sacrifice it for +50 (or right-click).",
     "Unspent Arcana turns into crystals, with 20% more for battle fervor. Wells pay no extra.",
     "Clear 9 stages, with a boss at 3, 6 and 9. Score: every crystal you collect.",
-    "Pick a card and press Discard (or D) to put it under your deck and draw another.",
+    "Pick a card and press Discard (or D) to put it under your deck and draw another. Jesters throw it.",
     "Keys: 1-7 cards, Esc cancel, Space pause, F/S speed 20x, N start, M map motion, Q sound off.",
 ];
 
@@ -558,7 +565,7 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
         }
     }
     for p in &b.projectiles {
-        draw_projectile(p);
+        draw_projectile(p, app.time);
     }
     alchemy_art::draw_flasks(&b.alchemy, app.time);
     for e in &b.effects {
@@ -730,8 +737,10 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
         discard_clicked = click && r.contains(mouse);
         if button(r, &label, mouse, click, b.can_discard()) || is_key_pressed(KeyCode::D) {
             let name = b.hand[i].kind.name();
+            let flying = b.projectiles.len();
             if b.discard(i) {
-                app.toast = Some((format!("{name} goes under the deck. You draw {}.", b.hand[i].kind.name()), 2.0));
+                let how = if b.projectiles.len() > flying { "is thrown, then goes under" } else { "goes under" };
+                app.toast = Some((format!("{name} {how} the deck. You draw {}.", b.hand[i].kind.name()), 2.0));
                 app.selected_card = None;
             }
         }

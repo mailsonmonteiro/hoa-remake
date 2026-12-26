@@ -32,6 +32,8 @@ pub struct StageSummary {
     /// Battle fervor: the extra crystals on top of `crystallized`.
     pub fervor: i32,
     pub uncollected: i32,
+    /// Crystals the Pirates made (change 27).
+    pub plunder: i32,
     pub pact: i32,
     pub total: i32,
     pub kills: usize,
@@ -236,7 +238,7 @@ impl Run {
                     Some(r) => self.owed = Some(r),
                     None => {}
                 }
-                let total = interest + crystallized + fervor + uncollected + pact_crystals;
+                let total = interest + crystallized + fervor + uncollected + b.plunder + pact_crystals;
                 self.summary = StageSummary {
                     stage: self.stage + 1,
                     interest,
@@ -244,6 +246,7 @@ impl Run {
                     crystallized,
                     fervor,
                     uncollected,
+                    plunder: b.plunder,
                     pact: pact_crystals,
                     total,
                     kills: b.kills,

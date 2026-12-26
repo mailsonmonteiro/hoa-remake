@@ -162,6 +162,23 @@ for i, f in enumerate(["hp", "damage", "delay_s", "range", "regen"]):
     check(f"Alchemist {f}", a["Alchemist"][f], m.group(i + 1) if m else None)
 m = re.search(r"([^\n]*CardKind::Alchemist[^\n]*) => (\d+),", rs)
 check("Alchemist cost", a["Alchemist"]["arcana"], m.group(2) if m else None)
+
+# ---- the Jester line (change 27)
+al = open(os.path.join(os.path.dirname(data_rs) or ".", "jester.rs")).read()
+j = p["jester_line"]
+for name, want in {
+    "JESTER_SPREAD": [j["roll"]["spread"]], "JESTER_SPREAD_LEVEL": [j["roll"]["spread_per_level"]],
+    "CARD_THROW": [j["thrown_card"]["share_of_its_arcana_cost"], j["thrown_card"]["least_damage"]],
+    "PIRATE_CONE": [j["pirate"]["cone_degrees"]], "PIRATE_PAY": list(j["pirate"]["crystals"].values()),
+    "OUTLAW_STEAL": [j["outlaw"]["steals_arcana"]],
+}.items():
+    if [float(x) for x in want] != anum(name):
+        bad.append(f"{name}: yaml {want} vs build {anum(name)}")
+m = re.search(r"CardKind::Jester => HeroStats { hp: ([0-9.]+), dmg: ([0-9.]+), delay: ([0-9.]+), range: ([0-9.]+), regen: ([0-9.]+)", rs)
+for i, f in enumerate(["hp", "damage", "delay_s", "range", "regen"]):
+    check(f"Jester {f}", j["Jester"][f], m.group(i + 1) if m else None)
+m = re.search(r"CardKind::Jester => (\d+),", rs)
+check("Jester cost", j["Jester"]["arcana"], m.group(1) if m else None)
 check("removal price", ch["old_lady"]["price"], const("REMOVE_PRICE"))
 check("removal step", ch["old_lady"]["rises_by"], const("REMOVE_STEP"))
 w = p["witch"]

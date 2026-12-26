@@ -411,6 +411,31 @@ This file only covers the remake's changes.
 - Code: src/alchemy.rs, src/alchemy_art.rs, src/data.rs, src/battle.rs,
   src/run.rs. Tests: src/alchemy_tests.rs, src/sim_tests.rs.
 
+### 27. The Jester, the Pirate and the Outlaw (2026-12-26)
+- Original: all three were drawn and never coded.
+- Remake: the Jester is a sixth base card (40 Arcana, 120 crystals, also a
+  prize). Each blow does 2 to 16 damage at random, always the same for the
+  same run.
+- With a Jester in the field, a card you discard is thrown at the nearest
+  monster for half its Arcana cost, at least 5: 25 for most heroes, 10 for
+  most spells. One card per discard, however many Jesters there are. The card still
+  goes under the deck and the wait between discards is the same.
+- Its evolutions keep the throw:
+  - Pirate: the shot hits everything in a cone of 50 degrees. Each monster it
+    kills pays 1 crystal, at most 25 a stage for all Pirates together, paid
+    when the stage is cleared.
+  - Outlaw: fast stars from far away. The first one to hit each monster
+    steals 1 Arcana.
+- The Trainer still shows 4 cards, now out of 6, and Chiron 3, now out of 7.
+- Every number is a starting guess (START in hoa_balance.yaml, under
+  progression.jester_line). The test bot wins 63.2% of runs without the line,
+  63.2% taking it like any other hero, 64.9% favoring it, 59.9% with Pirates
+  only and 61.9% with Outlaws only (2,000 runs each on the 15 stages).
+- The three are drawn in code until their own sheets are in. The sounds were
+  already in the game.
+- Code: src/jester.rs, src/jester_art.rs, src/data.rs, src/battle.rs,
+  src/run.rs. Tests: src/jester_tests.rs, src/sim_tests.rs.
+
 Changes 5 to 15: the numbers the designer didn't set are starting values, marked
 START in hoa-source/hoa_balance.yaml under `progression`. Characters
 and artifacts are drawn in code (characters: see change 23), and evolved heroes carry a gold star. Code: src/progression.rs, src/run.rs,

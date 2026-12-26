@@ -170,6 +170,13 @@ remake_changes:
       original: "drawn but never coded"
       remake: "a fifth base card and its two evolutions. A hero can have more than one evolution; the card you play decides. The Trainer shows 4 of his 5 cards and Chiron 3 of his 5, first those that fit the heroes in the deck."
       code: hoa-rust src/alchemy.rs, src/data.rs, src/progression.rs, src/run.rs
+    - id: 27
+      date: 2026-12-26
+      name: The Jester, the Pirate and the Outlaw
+      where: progression.jester_line, progression.characters, progression.prizes.cards, combat.in_stage_upgrade_button.remake.gains_per_level
+      original: "drawn but never coded"
+      remake: "a sixth base card and its two evolutions. Random blows, discarded cards become weapons, kills that pay crystals, stars that steal Arcana. The Trainer still shows 4 cards, now of 6, and Chiron 3, now of 7."
+      code: hoa-rust src/jester.rs, src/data.rs, src/progression.rs, src/run.rs
   choices_where_the_original_was_unclear:
     # Made by the remake before the change log started; values are what the build uses.
     - {id: stage_8, where: run_structure.stages, value: "stage 8 added, wave_tiers [22, 28, 34, 40, 46]; scored on crystals (run length: see change 5)"}
@@ -204,7 +211,7 @@ progression:  # REMAKE, all of it (changes 5 to 10).
     pick: 1
     of: 3
     chance_percent: {card: 45, rune: 35, artifact: 20}  # START
-    cards: [Archer, Warrior, Mage, Cleric, Alchemist, Thunder, Endurance, Curse]  # the old shop's cards plus Cleric and Alchemist
+    cards: [Archer, Warrior, Mage, Cleric, Alchemist, Jester, Thunder, Endurance, Curse]  # the old shop's cards plus Cleric, Alchemist and Jester
     great_rune_percent: {stages_1_to_4: 25, stages_5_to_8: 50, after_a_boss: 100}  # START: chance a rune is a Rune II
     can_skip: true  # taking nothing pays nothing
   artifacts:  # START: every effect and price. Each can be owned once and lasts the run.
@@ -246,7 +253,7 @@ progression:  # REMAKE, all of it (changes 5 to 10).
     tier_shift_per_box: 2  # START: each box rolls its own waves, up to this many wave tiers lower or higher, all different
     centaur_wait: 2  # START: after this many stops in a row without him, the centaur is in one of the boxes
   characters:
-    trainer: {shows: 4, Archer: 120, Warrior: 120, Mage: 120, Alchemist: 120, Cleric: 80}  # original prices; START: Cleric, Alchemist, how many he shows (change 26)
+    trainer: {shows: 4, Archer: 120, Warrior: 120, Mage: 120, Alchemist: 120, Jester: 120, Cleric: 80}  # original prices; START: Cleric, Alchemist, Jester (change 27), how many he shows (change 26)
     mage: {shows: 3, Thunder: 120, Cure: 40, Endurance: 40, Curse: 40, Eagle Eyes: 30}  # original prices; START: Cure, Eagle Eyes
     centaur:
       sells: "evolution cards, no two alike; first those that fit the heroes in the deck"  # REMAKE changes 14 and 26
@@ -261,8 +268,27 @@ progression:  # REMAKE, all of it (changes 5 to 10).
         - {from: Mage, to: Fire Mage, code: FireMage, hp: 70, damage: 24, delay_s: 1.6, range: 200, regen: 0, splash_share: 0.25, splash_reach_px: 60}
         - {from: Alchemist, to: Druid, code: Druid, hp: 110, damage: 10, delay_s: 1.8, range: 150, regen: 0}  # START, change 26
         - {from: Alchemist, to: Necromancer, code: Necromancer, hp: 90, damage: 20, delay_s: 1.5, range: 130, regen: 0}  # START, change 26
+        - {from: Jester, to: Pirate, code: Pirate, hp: 120, damage: 28, delay_s: 1.5, range: 140, regen: 0}  # START, change 27
+        - {from: Jester, to: Outlaw, code: Outlaw, hp: 90, damage: 17, delay_s: 0.7, range: 190, regen: 0}  # START, change 27
     dealer: {shows: 3, sells: "artifacts not owned yet"}  # name still to pick
     old_lady: {price: 30, rises_by: 20}  # START: per spell removed in the run
+  jester_line:  # REMAKE change 27. START: every number.
+    Jester:
+      {code: Jester, arcana: 40, hp: 80, damage: 9, delay_s: 1.0, range: 80, regen: 0}
+    roll:
+      rule: "each blow is a whole number, all equally likely, from damage - spread to damage + spread (2 to 16). Runes, artifacts and Curse move both ends. It comes from the run's seed."
+      spread: 7
+      spread_per_level: 1  # with damage +2 per level: +1 at the low end, +3 at the high end
+    thrown_card:
+      rule: "a discarded card is thrown at the nearest monster, from any distance, by the one Jester, Pirate or Outlaw nearest a monster. The card still goes under the deck and the discard wait stays."
+      share_of_its_arcana_cost: 0.5
+      least_damage: 5
+    pirate:
+      cone_degrees: 50  # everything in range inside it is hit
+      crystals: {per_kill: 1, most_per_stage: 25}  # for all Pirates together, paid when the stage is cleared
+    outlaw:
+      steals_arcana: 1  # once from each monster, for all Outlaws together
+    bot_check: "Test bot, 2,000 runs each on the 15 stages, Alchemist line taken as it comes: 63.2% won without the Jester line, 63.2% taking it like any other hero, 64.9% favoring it, 59.9% with Pirates only, 61.9% with Outlaws only. With the Jester line in the game: 66.2% without the Alchemist line, 68.3% with Druids only, 62.1% with Necromancers only."
   alchemist_line:  # REMAKE change 26. START: every number.
     Alchemist: {code: Alchemist, arcana: 50, hp: 60, damage: 4, delay_s: 2.2, range: 130, regen: 0}
     flask:
@@ -1030,6 +1056,9 @@ combat:
         Alchemist: {dmg_add: 1, dmg_x: 1, range_x: 1, delay_x: 0.9325, stun_add_s: 0, crit_x: 1}  # START, change 26, and the next two
         Druid: {dmg_add: 2, dmg_x: 1, range_x: 1.0675, delay_x: 1, stun_add_s: 0, crit_x: 1}
         Necromancer: {dmg_add: 0, dmg_x: 1.135, range_x: 1, delay_x: 1, stun_add_s: 0, crit_x: 1}
+        Jester: {dmg_add: 2, dmg_x: 1, range_x: 1, delay_x: 1, stun_add_s: 0, crit_x: 1}  # START, change 27, and the next two. Its roll widens too: jester_line.roll
+        Pirate: {dmg_add: 0, dmg_x: 1.135, range_x: 1, delay_x: 1, stun_add_s: 0, crit_x: 1}
+        Outlaw: {dmg_add: 0, dmg_x: 1, range_x: 1.0675, delay_x: 0.9325, stun_add_s: 0, crit_x: 1}
       sacrifice: "still pays the same at any level"
       lasts: "until that hero falls or the stage ends"
     source: "Controle das Torres [UpGrade/Sacrifice]"

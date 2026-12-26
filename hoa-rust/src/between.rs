@@ -216,10 +216,13 @@ fn prize(run: &mut Run, mouse: Vec2, click: bool) -> Say {
     panel(Rect::new(14.0, 58.0, 220.0, 212.0));
     let cap = if s.interest_capped { "Interest (at the cap)" } else { "Interest (20%)" };
     let mut rows = vec![(cap, s.interest), ("Unspent Arcana", s.crystallized), ("Battle fervor +20%", s.fervor), ("Left in the wells", s.uncollected)];
+    if s.plunder > 0 {
+        rows.push(("The Pirates' loot", s.plunder));
+    }
     if s.pact > 0 {
         rows.push(("Pact kept", s.pact));
     }
-    let step = if rows.len() > 4 { 22.0 } else { 24.0 };
+    let step = [24.0, 22.0, 18.5][rows.len().saturating_sub(4).min(2)];
     let right = |v: String, y: f32, size: f32| {
         ui::bold(&v, 220.0 - ui::bold_width(&v, size), y, size, INK);
     };

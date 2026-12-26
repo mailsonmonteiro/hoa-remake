@@ -19,7 +19,8 @@ pub const NAMES: [&str; 43] = [
 
 /// The pictures to take: all of NAMES, or those named in $HOA_SHOT, separated
 /// by commas. Also "land_<id>", a stage's land, "fight_<id>", a fight on it,
-/// and "brew_<id>" or "brew_<id>+<frames>", the same with the Alchemist and its evolutions (change 26).
+/// and "brew_<id>" or "brew_<id>+<frames>", the same with the Alchemist and its evolutions
+/// (change 26). "jest_<id>" is that for the Jester line (change 27).
 pub fn names() -> Vec<String> {
     match std::env::var("HOA_SHOT") {
         Ok(v) => v.split(',').map(str::to_string).collect(),
@@ -28,7 +29,7 @@ pub fn names() -> Vec<String> {
 }
 
 /// The land `id` in a stage it is made for, with heroes in a fight or not.
-fn land(app: &mut App, id: &str, fight: bool, brew: bool) {
+fn land(app: &mut App, id: &str, fight: bool, line: Option<CardKind>) {
     let map = stages::all().iter().find(|m| m.id == id).expect("a stage id");
     let mut run = Run::on(77, vec![map; 9]);
     for k in [CardKind::Archer, CardKind::Mage, CardKind::Warrior, CardKind::Archer, CardKind::Mage] {
@@ -40,9 +41,10 @@ fn land(app: &mut App, id: &str, fight: bool, brew: bool) {
     b.start();
     if fight {
         b.arcana = 3000;
-        let kinds = match brew {
-            true => [CardKind::Alchemist; 6],
-            false => [CardKind::Warrior, CardKind::Archer, CardKind::Mage, CardKind::Warrior, CardKind::Archer, CardKind::Mage],
+        let brew = line.is_some();
+        let kinds = match line {
+            Some(k) => [k; 6],
+            None => [CardKind::Warrior, CardKind::Archer, CardKind::Mage, CardKind::Warrior, CardKind::Archer, CardKind::Mage],
         };
         let hand = std::mem::take(&mut b.hand);
         for (i, k) in kinds.into_iter().enumerate() {
@@ -74,7 +76,11 @@ fn land(app: &mut App, id: &str, fight: bool, brew: bool) {
             guard += 1;
             b.update(1.0 / 60.0);
             // A spell goes into the flasks from time to time.
-            if brew && guard % 400 == 1 {
+            // A Jester gets cards to throw.
+            if line == Some(CardKind::Jester) && b.can_discard() && !b.enemies.is_empty() && !b.hand.is_empty() {
+                b.discard(guard % b.hand.len());
+            }
+            if line == Some(CardKind::Alchemist) && guard % 400 == 1 {
                 b.mix_spell([CardKind::Cure, CardKind::Curse, CardKind::Endurance][(guard / 400) % 3]);
             }
             if b.enemies.iter().any(|e| e.kind.is_boss() && e.travelled > 170.0) {
@@ -244,18 +250,19 @@ pub fn setup(app: &mut App, name: &str) {
     app.help = name == "help";
     app.deck_open = name.starts_with("deck");
     if let Some(id) = name.strip_prefix("land_") {
-        return land(app, id, false, false);
+        return land(app, id, false, None);
     }
-    if let Some(id) = name.strip_prefix("brew_") {
+    let line = [("brew_", CardKind::Alchemist), ("jest_", CardKind::Jester)].into_iter().find_map(|(p, k)| Some((name.strip_prefix(p)?, k)));
+    if let Some((id, base)) = line {
         // "brew_<id>+30" is half a second later.
         let (id, later) = id.split_once('+').unwrap_or((id, "0"));
-        land(app, id, true, true);
+        land(app, id, true, Some(base));
         let b = app.run.as_mut().unwrap().battle.as_mut().unwrap();
         (0..later.parse().unwrap_or(0)).for_each(|_| b.update(1.0 / 60.0));
         return;
     }
     if let Some(id) = name.strip_prefix("fight_") {
-        return land(app, id, true, false);
+        return land(app, id, true, None);
     }
     match name {
         "title" | "help" => app.screen = Screen::Title,
@@ -376,7 +383,29 @@ pub fn setup(app: &mut App, name: &str) {
             }
             visit(&mut run, Npc::Centaur);
             let v = run.at;
-            run.visits[v].wares = CENTAUR_CARDS[2..].iter().map(|k| Some(crate::run::Ware::Card(*k))).collect();
+            run.visits[v].wares = CENTAUR_CARDS[2..5].iter().map(|k| Some(crate::run::Ware::Card(*k))).collect();
+        }
+        "centaur_jest" => {
+            for k in [CardKind::Jester, CardKind::Pirate, CardKind::Outlaw] {
+                run.deck.push(Card::new(k));
+            }
+            visit(&mut run, Npc::Centaur);
+            let v = run.at;
+            run.visits[v].wares = CENTAUR_CARDS[4..].iter().map(|k| Some(crate::run::Ware::Card(*k))).collect();
+        }
+        "hand_jest" => {
+            run.deck = [CardKind::Jester, CardKind::Pirate, CardKind::Outlaw, CardKind::Jester, CardKind::Cure].map(Card::new).to_vec();
+            skip_to_stage(&mut run, 0);
+            app.paused = false;
+            let b = run.battle.as_mut().unwrap();
+            b.hand = [CardKind::Jester, CardKind::Pirate, CardKind::Outlaw, CardKind::Archer].map(Card::new).to_vec();
+            app.selected_card = Some(0);
+        }
+        "clear_jest" => {
+            skip_to_stage(&mut run, 0);
+            run.battle.as_mut().unwrap().plunder = 17;
+            win(&mut run);
+            run.summary.pact = 60;
         }
         "mage" => visit(&mut run, Npc::Mage),
         "dealer" => visit(&mut run, Npc::Dealer),
