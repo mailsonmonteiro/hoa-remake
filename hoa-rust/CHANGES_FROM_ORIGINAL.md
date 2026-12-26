@@ -266,10 +266,22 @@ This file only covers the remake's changes.
 - Looks only: names, health, damage, speed, reach and skills are unchanged.
 - Art: hoa-art/monster-sheets. Code: src/monster_sheets.rs.
 
+### 19. Hunter, Barbarian and Fire Mage drawn as themselves (2026-12-26)
+- Original: the three evolved heroes were drawn for the game but never got
+  into a finished one.
+- Remake (change 14) showed them as a tinted Archer, Warrior and Mage. Now
+  each has its own animated drawing on the map, on its card and in the
+  placement preview, a little bigger than the hero it evolves from.
+- Same rules as the other heroes: they face their target's side, effects go
+  to the closest of eight directions, and the drawn blow lands with the
+  damage. The Hunter's two drawn shots come as close together as its arrows.
+- Looks only: damage, range, speed, health and prices are unchanged.
+- Art: hoa-art/sheets-evolved. Code: src/sprites.rs, src/hero_sheets.rs
+  (written by tools/import_sheets.py --add). Tests: in src/sprites.rs.
+
 Changes 5 to 15: the numbers the designer didn't set are starting values, marked
 START in hoa-source/hoa_balance.yaml under `progression`. Characters
-and artifacts are drawn in code, and evolved heroes borrow the base hero's
-animation with a tint and a star. Code: src/progression.rs, src/run.rs,
+and artifacts are drawn in code, and evolved heroes carry a gold star. Code: src/progression.rs, src/run.rs,
 src/between.rs, src/npc_art.rs, src/battle.rs. Tests: src/sim_tests.rs.
 
 ## Choices made where the original was unclear or incomplete

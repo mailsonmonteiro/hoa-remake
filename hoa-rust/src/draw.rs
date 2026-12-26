@@ -262,7 +262,9 @@ pub fn draw_unit(u: &Unit, selected: bool, target: Option<Vec2>, drawing: bool, 
         draw_hero_shape(u.kind, u.pos, u.radius(), u.facing, u.flash);
     }
     if matches!(u.kind, UnitKind::Hero(k) if k != k.base_form()) {
-        star(u.pos + vec2(0.0, -u.radius() - 13.0), 4.0);
+        // Above the hat of a hero with its own drawing, not on it.
+        let up = if crate::sprites::has_own_sheet(u.kind) { 32.0 } else { u.radius() + 13.0 };
+        star(u.pos + vec2(0.0, -up), 4.0);
     }
     let col = if u.is_summoner() { ARCANE } else { Color::new(0.35, 0.85, 0.35, 1.0) };
     // A sprite's position is its feet, so its bar sits just under them.

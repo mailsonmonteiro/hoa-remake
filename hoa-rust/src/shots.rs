@@ -8,7 +8,8 @@ use crate::run::{Phase, Run};
 use crate::{App, Screen};
 use macroquad::prelude::*;
 
-pub const NAMES: [&str; 23] = [
+pub const NAMES: [&str; 31] = [
+    "evolved_0", "evolved_1", "evolved_2", "evolved_3", "evolved_4", "evolved_5", "evolved_6", "evolved_7",
     "level_hero", "level_summoner", "evolve", "discard",
     "maiden", "prize", "prize_rune", "boss_artifact", "maiden_later", "stops_a", "stops_b", "trainer", "centaur", "mage",
     "dealer", "witch", "path_a", "path_b", "oldlady", "boss3", "boss6", "boss9", "results",
@@ -95,10 +96,57 @@ fn boss(run: &mut Run, stage: usize) {
     }
 }
 
+/// Each base hero beside its evolved form in a fight, `step` tenths of a
+/// second after the first blows start.
+fn evolved(run: &mut Run, step: usize) {
+    for k in [CardKind::Archer, CardKind::Warrior, CardKind::Mage] {
+        for _ in 0..3 {
+            run.deck.push(Card::new(k));
+        }
+    }
+    skip_to_stage(run, 3);
+    let b = run.battle.as_mut().unwrap();
+    b.arcana = 5000;
+    let spots = [
+        (CardKind::Archer, 130.0, 140.0), (CardKind::Archer, 215.0, 125.0),
+        (CardKind::Warrior, 171.0, 165.0), (CardKind::Warrior, 215.0, 175.0),
+        (CardKind::Mage, 255.0, 150.0), (CardKind::Mage, 250.0, 100.0),
+    ];
+    for (i, (k, x, y)) in spots.into_iter().enumerate() {
+        b.hand.clear();
+        b.hand.push(Card::new(k));
+        if let Err(e) = b.play_card(0, vec2(x, y)) {
+            println!("{k:?} at {x},{y}: {e:?}");
+        } else if i % 2 == 1 {
+            b.units.last_mut().unwrap().evolve();
+        }
+    }
+    b.start();
+    for u in b.units.iter_mut() {
+        u.max_hp = 9000.0;
+        u.hp = 9000.0;
+        u.dmg *= 0.1;
+    }
+    let mut guard = 0;
+    let busy = |b: &crate::battle::Battle| b.units.iter().filter(|u| u.anim.is_some()).count();
+    while guard < 60 * 300 && busy(b) < 4 {
+        guard += 1;
+        b.update(1.0 / 60.0);
+    }
+    // The later pictures put the monsters up and to the left.
+    if step > 3 {
+        for (i, e) in b.enemies.iter_mut().enumerate() {
+            e.pos = vec2(200.0 - i as f32 * 12.0, 70.0 + i as f32 * 14.0);
+        }
+        (0..60).for_each(|_| b.update(1.0 / 60.0));
+    }
+    (0..step * 6).for_each(|_| b.update(1.0 / 60.0));
+}
+
 pub fn setup(app: &mut App, name: &str) {
     let mut run = Run::new(4242);
     app.screen = Screen::Play;
-    app.paused = true;
+    app.paused = !name.starts_with("evolved_");
     app.selected_card = None;
     app.selected_hero = None;
     match name {
@@ -218,6 +266,7 @@ pub fn setup(app: &mut App, name: &str) {
                 }
             }
         }
+        n if n.starts_with("evolved_") => evolved(&mut run, n[8..].parse().unwrap_or(0)),
         "boss3" => boss(&mut run, 2),
         "boss6" => boss(&mut run, 5),
         "boss9" => boss(&mut run, 8),

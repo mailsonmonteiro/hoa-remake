@@ -1,7 +1,11 @@
 """Import the animated hero sheets into the game (change 4, looks only).
 
 Usage: python3 -I tools/import_sheets.py <sheets folder> [<fallback folder>]
+       python3 -I tools/import_sheets.py <sheets folder> --add
        python3 -I tools/import_sheets.py --clear
+
+--add keeps the heroes already in src/hero_sheets.rs and adds or replaces the
+ones in the folder (for the evolved heroes in hoa-art/sheets-evolved).
 
 A hero missing from the first folder's sheets.json is taken from the
 fallback folder (the 8-direction sheets leave the Cleric in hoa-art/sheets).
@@ -16,7 +20,8 @@ sheets.json (fields marked * are optional; the Mac session's layout, with
   "fps": 20,                      default frames per second for every clip
   "cell": [256, 256],             default cell size in pixels
   "heroes": {
-    "warrior": {                  summoner, archer, warrior, mage, cleric
+    "warrior": {                  summoner, archer, warrior, mage, cleric,
+                                  hunter, barbarian, fire_mage
       "file": "warrior.png",
       "columns": 8,               cells per row in the PNG*  (default: PNG width / cell width)
       "cell": [256, 256],         *
@@ -49,17 +54,23 @@ like "fx_rotate"/"fx_upright") entry per hero; each one looks like this:
     "rotates": true,              true: turns with the direction (streak, star);
                                   false: moves to that side but stays upright
     "centre": [190, 140],         *  middle of the drawn effect (default: from its pixels)
+    "projectile": true            *  the flying arrow or fireball alone: left out, since
+                                  the game flies its own (also when "what" starts with PROJECTILE)
     "until_hit": false            *  show only up to the hit (default true for the archer,
                                   whose real arrow flies in the game)
   }
 """
-import json, os, shutil, struct, sys
+import json, os, re, shutil, struct, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT_RS = os.path.join(ROOT, "src", "hero_sheets.rs")
 ASSETS = os.path.join(ROOT, "assets", "heroes")
-HEROES = ["summoner", "archer", "warrior", "mage", "cleric"]
+HEROES = ["summoner", "archer", "warrior", "mage", "cleric", "hunter", "barbarian", "fire_mage"]
+# Evolved heroes, optional: without a sheet the game tints the base hero's.
+# Cell heights that make each a little bigger than the hero it evolves from
+# (68 px); the Barbarian's drawing is already bigger than the Warrior's.
+EVOLVED = {"hunter": 76, "barbarian": 68, "fire_mage": 73}
 
 HEADER = """//! Written by tools/import_sheets.py. Do not edit by hand.
 """
@@ -185,10 +196,23 @@ def clip_rs(name, c, columns, cell, fps_default, rows):
             f"hits: &[{', '.join(rs_f(h) for h in hits)}] }})")
 
 
+def read_entries():
+    """The SheetDef blocks already in src/hero_sheets.rs, by hero."""
+    out = {}
+    if not os.path.isfile(OUT_RS):
+        return out
+    for block in re.findall(r"^    SheetDef \{\n.*?^    \},\n", open(OUT_RS, encoding="utf-8").read(), re.S | re.M):
+        out[re.search(r'hero: "(\w+)"', block).group(1)] = block
+    return out
+
+
 def main():
     if len(sys.argv) == 2 and sys.argv[1] == "--clear":
         write_empty()
         return
+    add = "--add" in sys.argv
+    if add:
+        sys.argv.remove("--add")
     if len(sys.argv) not in (2, 3):
         raise SystemExit(__doc__)
     src = os.path.abspath(sys.argv[1])
@@ -209,10 +233,15 @@ def main():
         print("skipping heroes the game doesn't have yet:", ", ".join(unknown))
     os.makedirs(ASSETS, exist_ok=True)
     entries = []
+    kept = read_entries() if add else {}
     for hero in HEROES:
         h = heroes.get(hero)
         if not h:
-            print(f"{hero}: no sheet, stays a shape")
+            if hero in kept:
+                entries.append(kept[hero])
+                print(f"{hero}: kept as it was")
+                continue
+            print(f"{hero}: no sheet, " + ("tinted base hero" if hero in EVOLVED else "stays a shape"))
             continue
         hsrc = srcs.get(hero, src)
         if "file" not in h and isinstance(h.get("body"), dict):
@@ -258,6 +287,9 @@ def main():
         shutil.copyfile(png, dest)
         fx_items = []
         for e in effect_entries(h):
+            if e.get("projectile", str(e.get("what", "")).startswith("PROJECTILE")):
+                print(f"{hero}: effect {e['file']} left out, the game flies its own")
+                continue
             fpng = os.path.join(hsrc, e["file"])
             if not os.path.isfile(fpng):
                 raise SystemExit(f"{hero}: effect sheet {fpng} not found")
@@ -314,7 +346,7 @@ def main():
             f"        cell: [{rs_f(cell[0])}, {rs_f(cell[1])}],\n"
             f"        anchor: [{rs_f(anchor[0])}, {rs_f(anchor[1])}],\n"
             f"        faces_right: {'true' if faces == 'right' else 'false'},\n"
-            f"        draw_height: {rs_f(h.get('draw_height', 68))},\n"
+            f"        draw_height: {rs_f(h.get('draw_height', EVOLVED.get(hero, 68)))},\n"
             f"        attack: {clip_rs('attack', attack, columns, cell, fps, rows)},\n"
             f"        idle: {clip_rs('idle', idle, columns, cell, fps, rows)},\n"
             f"        work: {clip_rs('work', work, columns, cell, fps, rows)},\n"

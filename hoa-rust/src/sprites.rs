@@ -133,6 +133,29 @@ pub fn attack_frame(
     None
 }
 
+/// The Hunter looses both arrows at once, the second 30 px behind the first,
+/// so its second drawn shot comes this many seconds after the first.
+const SECOND_ARROW: f32 = 30.0 / 600.0;
+
+/// How many clip frames to skip through quickly so a clip with two drawn shots
+/// (at `first` and `second`) looses them `SECOND_ARROW` apart.
+fn double_shot_cut(first: f32, second: f32, fps: f32) -> f32 {
+    (second - first - SECOND_ARROW * fps).max(0.0)
+}
+
+/// Turns a frame of the shortened clip back into a frame of the drawn one.
+fn double_shot_frame(f: f32, first: f32, second: f32, fps: f32) -> f32 {
+    let cut = double_shot_cut(first, second, fps);
+    let quick = SECOND_ARROW * fps;
+    if cut <= 0.0 || f <= first {
+        f
+    } else if f < first + quick {
+        first + (f - first) * (second - first) / quick
+    } else {
+        f + cut
+    }
+}
+
 /// The work clip's frame, looping so that `hit` lands when `time_left`
 /// (seconds to the next draw) reaches zero.
 pub fn work_frame(len: f32, hit: f32, fps: f32, time_left: f32) -> f32 {
@@ -212,8 +235,12 @@ pub fn pose_for(sheet: &SheetDef, u: &Unit, target_alive: bool, drawing: bool, t
     }
     if !u.is_worker() && u.range > 0.0 {
         if let Some(a) = sheet.attack.as_ref() {
+            let second = match a.hits {
+                [_, second, ..] if u.kind == UnitKind::Hero(CardKind::Hunter) => *second,
+                _ => first_hit(a),
+            };
             if let Some(f) = attack_frame(
-                clip_len(a),
+                clip_len(a) - double_shot_cut(first_hit(a), second, a.fps),
                 first_hit(a),
                 a.fps,
                 u.hit_frame,
@@ -223,7 +250,7 @@ pub fn pose_for(sheet: &SheetDef, u: &Unit, target_alive: bool, drawing: bool, t
                 u.has_attacked(),
                 target_alive,
             ) {
-                return Pose::Attack(f);
+                return Pose::Attack(double_shot_frame(f, first_hit(a), second, a.fps));
             }
         }
     }
@@ -275,22 +302,51 @@ fn look_for(id: u32, start_right: bool, to_target: Option<Vec2>) -> Look {
     })
 }
 
-fn key(kind: UnitKind) -> Option<&'static str> {
+/// The sheet names for a unit: its own, and the base hero's to fall back on.
+fn keys(kind: UnitKind) -> Option<(&'static str, &'static str)> {
     Some(match kind {
-        UnitKind::Summoner => "summoner",
-        // Evolved heroes borrow the base hero's sheet, tinted, until theirs is in.
-        UnitKind::Hero(k) => match k.base_form() {
-            CardKind::Archer => "archer",
-            CardKind::Warrior => "warrior",
-            CardKind::Mage => "mage",
-            CardKind::Cleric => "cleric",
+        UnitKind::Summoner => ("summoner", "summoner"),
+        UnitKind::Hero(k) => match k {
+            CardKind::Archer => ("archer", "archer"),
+            CardKind::Warrior => ("warrior", "warrior"),
+            CardKind::Mage => ("mage", "mage"),
+            CardKind::Cleric => ("cleric", "cleric"),
+            CardKind::Hunter => ("hunter", "archer"),
+            CardKind::Barbarian => ("barbarian", "warrior"),
+            CardKind::FireMage => ("fire_mage", "mage"),
             _ => return None,
         },
     })
 }
 
-/// Tint and size for a unit: evolved heroes are coloured and a bit bigger.
+/// Which sheet to draw a unit from, and whether it is its own. An evolved
+/// hero without a sheet borrows the base hero's.
+fn pick_sheet(names: &[&str], kind: UnitKind) -> Option<(usize, bool)> {
+    let (own, base) = keys(kind)?;
+    let find = |k: &str| names.iter().position(|n| *n == k);
+    find(own).map(|i| (i, true)).or_else(|| find(base).map(|i| (i, false)))
+}
+
+fn sheet_index(kind: UnitKind) -> Option<(usize, bool)> {
+    let mut names = [""; 16];
+    let n = SHEETS.len().min(names.len());
+    for (slot, s) in names.iter_mut().zip(SHEETS) {
+        *slot = s.hero;
+    }
+    pick_sheet(&names[..n], kind)
+}
+
+/// True when the unit is drawn from a sheet of its own.
+pub fn has_own_sheet(kind: UnitKind) -> bool {
+    sheet_index(kind).is_some_and(|(_, own)| own)
+}
+
+/// Tint and size for a unit. An evolved hero drawn from the base hero's sheet
+/// is coloured and a bit bigger; one with its own sheet is drawn as it is.
 fn tint(kind: UnitKind) -> (Color, f32) {
+    if has_own_sheet(kind) && kind != UnitKind::Summoner {
+        return (WHITE, 1.0);
+    }
     match kind {
         UnitKind::Summoner => (WHITE, 1.15),
         UnitKind::Hero(CardKind::Hunter) => (Color::new(1.0, 0.72, 0.50, 1.0), 1.12),
@@ -308,8 +364,7 @@ pub(crate) fn load_png(png: &[u8]) -> Option<Texture2D> {
 }
 
 fn with_sheet<R>(kind: UnitKind, f: impl FnOnce(&SheetDef, &Texture2D, &[Option<Texture2D>]) -> R) -> Option<R> {
-    let k = key(kind)?;
-    let idx = SHEETS.iter().position(|s| s.hero == k)?;
+    let (idx, _) = sheet_index(kind)?;
     TEX.with(|cell| {
         let mut slot = cell.borrow_mut();
         let list = slot.get_or_insert_with(|| {
@@ -661,6 +716,32 @@ mod tests {
             let at = drawn + shift;
             assert!((at - d * c.length()).length() < 1e-3);
         }
+    }
+
+    #[test]
+    fn the_hunters_second_shot_follows_its_second_arrow() {
+        // Clip hits at 9 and 14 of 24 frames, at 20 fps.
+        let (a, b) = (9.0, 14.0);
+        let quick = SECOND_ARROW * FPS;
+        assert_eq!(double_shot_frame(5.0, a, b, FPS), 5.0);
+        assert_eq!(double_shot_frame(a, a, b, FPS), a);
+        assert!((double_shot_frame(a + quick, a, b, FPS) - b).abs() < 1e-4);
+        let short = 24.0 - double_shot_cut(a, b, FPS);
+        assert!((double_shot_frame(short, a, b, FPS) - 24.0).abs() < 1e-4);
+        // One drawn shot: nothing changes.
+        assert_eq!(double_shot_cut(a, a, FPS), 0.0);
+        assert_eq!(double_shot_frame(17.0, a, a, FPS), 17.0);
+    }
+
+    #[test]
+    fn evolved_heroes_use_their_own_sheet_or_borrow_the_base_one() {
+        let hunter = UnitKind::Hero(CardKind::Hunter);
+        assert_eq!(pick_sheet(&["archer", "hunter"], hunter), Some((1, true)));
+        assert_eq!(pick_sheet(&["summoner", "archer"], hunter), Some((1, false)));
+        assert_eq!(pick_sheet(&["mage"], UnitKind::Hero(CardKind::FireMage)), Some((0, false)));
+        assert_eq!(pick_sheet(&["warrior", "barbarian"], UnitKind::Hero(CardKind::Barbarian)), Some((1, true)));
+        assert_eq!(pick_sheet(&["warrior", "barbarian"], UnitKind::Hero(CardKind::Warrior)), Some((0, true)));
+        assert_eq!(pick_sheet(&["warrior"], hunter), None);
     }
 
     #[test]
