@@ -21,6 +21,19 @@ pub const BATTLE_FERVOR: f32 = 1.2;
 /// REMAKE CHANGE 12 (the designer's choice): Arcana a Cleric draws from its well
 /// every 5 s. The original drew 2.
 pub const CLERIC_DRAW: i32 = 5;
+/// REMAKE CHANGE 13: the original's mid-battle upgrades, with its numbers (its
+/// button is switched off in the 2023 file). Level 1 costs this much Arcana,
+/// each next level on the same hero this much more.
+pub const UPGRADE_PRICE: i32 = 30;
+/// Highest level. The original has no limit for the Cleric and the Summoner;
+/// the remake stops everyone here (START).
+pub const UPGRADE_MAX: u8 = 3;
+/// Every level multiplies max health by this and heals the hero fully.
+pub const UPGRADE_HP: f32 = 1.2;
+/// REMAKE CHANGE 14: Arcana to play an evolution card on a hero (START).
+pub const EVOLVE_ARCANA: i32 = 10;
+/// REMAKE CHANGE 15: seconds between two discards (START).
+pub const DISCARD_WAIT: f32 = 5.0;
 /// Attack animation: the cooldown restarts at frame 29 (60 frames per second).
 pub const ATTACK_END_FRAME: f32 = 29.0;
 pub const MONSTER_RANGE: f32 = 30.0;
@@ -39,7 +52,8 @@ pub enum CardKind {
     Endurance,
     Curse,
     EagleEyes,
-    // Evolutions (REMAKE CHANGE 8): the original's unused heroes.
+    // Evolutions (REMAKE CHANGES 8 and 14): the original's unused heroes. As
+    // cards they are played on a base hero in the field, which turns into them.
     Hunter,
     Barbarian,
     FireMage,
@@ -66,7 +80,7 @@ impl CardKind {
     pub fn base_cost(self) -> i32 {
         match self {
             CardKind::Archer | CardKind::Warrior | CardKind::Mage | CardKind::Cleric => 50,
-            CardKind::Hunter | CardKind::Barbarian | CardKind::FireMage => 50,
+            CardKind::Hunter | CardKind::Barbarian | CardKind::FireMage => EVOLVE_ARCANA,
             // Costs 1 "sphere" in the file, paid from a legacy counter, not from
             // Arcana: it's free, but you need at least 1 Arcana to pick it.
             CardKind::Thunder => 0,
@@ -79,20 +93,21 @@ impl CardKind {
         self.is_fighter() || self == CardKind::Cleric
     }
 
-    /// Heroes that attack.
+    /// Hero cards that attack.
     pub fn is_fighter(self) -> bool {
-        matches!(
-            self,
-            CardKind::Archer
-                | CardKind::Warrior
-                | CardKind::Mage
-                | CardKind::Hunter
-                | CardKind::Barbarian
-                | CardKind::FireMage
-        )
+        self.evolution().is_some()
     }
 
-    /// What the centaur can turn this card into.
+    /// Cards that turn a hero in the field into a stronger class.
+    pub fn is_evolution(self) -> bool {
+        self != self.base_form()
+    }
+
+    pub fn is_spell(self) -> bool {
+        !self.is_hero() && !self.is_evolution()
+    }
+
+    /// What this hero can turn into.
     pub fn evolution(self) -> Option<CardKind> {
         match self {
             CardKind::Archer => Some(CardKind::Hunter),
@@ -123,9 +138,9 @@ impl CardKind {
             CardKind::Endurance => "+100 max HP, heals 1 HP/s",
             CardKind::Curse => "-1 damage. Its hits curse an area: +50% taken",
             CardKind::EagleEyes => "+30 range",
-            CardKind::Hunter => "Two arrows, 40% crit x1.5",
-            CardKind::Barbarian => "25% chance to stun around",
-            CardKind::FireMage => "Fire splashes 25% around",
+            CardKind::Hunter => "Play on an Archer: two arrows, 40% crit x1.5",
+            CardKind::Barbarian => "Play on a Warrior: heavy blows, 25% stun",
+            CardKind::FireMage => "Play on a Mage: far fire that splashes",
         }
     }
 }
@@ -173,6 +188,36 @@ pub const BARBARIAN_STUN: (f32, f32, f32) = (0.25, 300.0, 1.5);
 /// Fire Mage: share of the damage that splashes, and how far (START value).
 pub const FIRE_SPLASH: (f32, f32) = (0.25, 60.0);
 
+/// What one battle level adds to a hero's attack, on top of its health.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct LevelGain {
+    pub dmg_add: f32,
+    pub dmg_x: f32,
+    pub range_x: f32,
+    pub delay_x: f32,
+    /// Seconds added to a Barbarian's stun.
+    pub stun_add: f32,
+    /// Multiplies a Hunter's critical hits.
+    pub crit_x: f32,
+}
+
+/// The original's gains per level. The Cleric and the Summoner (None) only
+/// gain health.
+pub fn level_gain(kind: CardKind) -> Option<LevelGain> {
+    let g = |dmg_add, dmg_x, range_x, delay_x, stun_add, crit_x| {
+        Some(LevelGain { dmg_add, dmg_x, range_x, delay_x, stun_add, crit_x })
+    };
+    match kind {
+        CardKind::Archer => g(1.0, 1.0, 1.25, 0.9325, 0.0, 1.0),
+        CardKind::Warrior => g(2.0, 1.0, 1.0, 0.865, 0.0, 1.0),
+        CardKind::Mage => g(2.0, 1.0, 1.0675, 0.9325, 0.0, 1.0),
+        CardKind::Hunter => g(0.0, 1.0675, 1.135, 0.9325, 0.0, 1.1),
+        CardKind::Barbarian => g(0.0, 1.135, 1.0, 0.865, 0.5, 1.0),
+        CardKind::FireMage => g(0.0, 1.135, 1.0675, 0.9325, 0.0, 1.0),
+        _ => None,
+    }
+}
+
 /// One card instance in the deck. Runes upgrade a single instance.
 #[derive(Clone, Debug)]
 pub struct Card {
@@ -182,6 +227,8 @@ pub struct Card {
     pub hp_bonus: f32,
     /// Seconds taken off the attack cooldown (speed runes: 0.2 / 0.4).
     pub speed_bonus: f32,
+    /// Multiplies the attack cooldown (War Horn).
+    pub haste: f32,
     pub cost_delta: i32,
     pub runes: u8,
     /// Thunder charges left in this stage.
@@ -196,6 +243,7 @@ impl Card {
             range_bonus: 0.0,
             hp_bonus: 0.0,
             speed_bonus: 0.0,
+            haste: 1.0,
             cost_delta: 0,
             runes: 0,
             charges: if kind == CardKind::Thunder { 3 } else { 0 },
@@ -212,7 +260,7 @@ impl Card {
             hp: b.hp + self.hp_bonus,
             dmg: if b.dmg > 0.0 { b.dmg + self.dmg_bonus } else { 0.0 },
             // initializeTower: CD_Max = cd_max - bonus_speed (seconds).
-            delay: (b.delay - self.speed_bonus).max(0.0),
+            delay: (b.delay - self.speed_bonus).max(0.0) * self.haste,
             range: if b.range > 0.0 { b.range + self.range_bonus } else { 0.0 },
             regen: b.regen,
             hit_frame: b.hit_frame,

@@ -12,6 +12,78 @@ fn plan(stage: usize, seed: u64) -> StagePlan {
     StagePlan::roll(stage, 0, &mut Rng::new(seed))
 }
 
+/// How the bot spends Arcana on battle levels (change 13).
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Levels {
+    Never,
+    /// Only the full heal: a unit about to fall, the Summoner too.
+    Rescue,
+    /// That, and with Arcana to spare the fighter that gains most per Arcana.
+    Keen,
+}
+
+/// What the bot makes use of. `discard`: change 15.
+#[derive(Clone, Copy, Debug)]
+struct Skill {
+    levels: Levels,
+    discard: bool,
+}
+
+const FULL: Skill = Skill { levels: Levels::Keen, discard: true };
+
+/// Swaps the least useful card while better ones are still in the deck.
+fn bot_discard(b: &mut Battle) {
+    if !b.can_discard() {
+        return;
+    }
+    let good = |b: &Battle, c: &Card| c.kind.is_fighter() || b.evolvable(c.kind).next().is_some();
+    if b.hand.iter().any(|c| good(b, c)) || !b.deck.iter().any(|c| good(b, c)) {
+        return;
+    }
+    let keep = |c: &Card| match c.kind {
+        CardKind::Thunder => 9,
+        CardKind::Cure => 4,
+        k if k.is_evolution() => 6,
+        CardKind::Cleric => 3,
+        CardKind::Curse | CardKind::Endurance => 2,
+        _ => 1,
+    };
+    if let Some(i) = (0..b.hand.len()).filter(|&i| keep(&b.hand[i]) < 9).min_by_key(|&i| keep(&b.hand[i])) {
+        b.discard(i);
+    }
+}
+
+fn bot_levels(b: &mut Battle, levels: Levels) {
+    if levels == Levels::Never || !b.started {
+        return;
+    }
+    let low = (0..b.units.len())
+        .filter(|&i| b.can_upgrade(i) && b.units[i].hp < b.units[i].max_hp * 0.35)
+        .max_by_key(|&i| (b.units[i].is_summoner(), b.units[i].max_hp as i32));
+    if let Some(i) = low {
+        b.upgrade(i);
+        return;
+    }
+    // Heroes and evolutions in the hand come first.
+    let waiting = b.hand.iter().any(|c| c.kind.is_fighter() || b.evolvable(c.kind).next().is_some());
+    if levels != Levels::Keen || waiting {
+        return;
+    }
+    let gain = |b: &Battle, i: usize| {
+        let u = &b.units[i];
+        let mut n = u.clone();
+        n.level_up();
+        let power = |u: &crate::battle::Unit| u.dps() * (0.5 + u.range / 200.0) + u.max_hp / 60.0;
+        (power(&n) - power(u)) / u.upgrade_price().unwrap() as f32
+    };
+    let best = (0..b.units.len())
+        .filter(|&i| !b.units[i].is_worker() && b.can_upgrade(i))
+        .max_by(|&x, &y| gain(b, x).total_cmp(&gain(b, y)));
+    if let Some(i) = best {
+        b.upgrade(i);
+    }
+}
+
 /// Plays every card it can afford: best fighters first, close around the
 /// Summoner; Thunder on clusters; weapon spells on a fitting hero.
 fn bot_turn(b: &mut Battle) {
@@ -27,9 +99,12 @@ fn bot_turn(b: &mut Battle) {
     // Best fighters first; they are the ones worth the Arcana.
     let worth = |c: &Card| {
         let s = c.hero_stats();
-        s.dmg * if c.kind == CardKind::Hunter { 2.4 } else { 1.0 } / (s.delay + 0.483) * (0.5 + s.range / 200.0) + s.hp / 60.0
+        s.dmg / (s.delay + 0.483) * (0.5 + s.range / 200.0) + s.hp / 60.0
     };
-    b.hand.sort_by(|a, c| (c.kind.is_fighter(), worth(c)).partial_cmp(&(a.kind.is_fighter(), worth(a))).unwrap());
+    // An evolution with a hero to play it on comes before anything else.
+    let ready: Vec<CardKind> = b.hand.iter().map(|c| c.kind).filter(|k| b.evolvable(*k).next().is_some()).collect();
+    let rank = |c: &Card| if ready.contains(&c.kind) { 2 } else { c.kind.is_fighter() as i32 };
+    b.hand.sort_by(|a, c| (rank(c), worth(c)).partial_cmp(&(rank(a), worth(a))).unwrap());
     let mut i = 0;
     while i < b.hand.len() {
         let card = b.hand[i].clone();
@@ -40,6 +115,10 @@ fn bot_turn(b: &mut Battle) {
         let played = match card.kind {
             CardKind::Cleric => b.current_wave() >= 2 && (b.play_card(i, b.rings[1].pos).is_ok() || b.play_card(i, b.rings[2].pos).is_ok()),
             k if k.is_hero() => spots.iter().any(|&s| b.play_card(i, s).is_ok()),
+            k if k.is_evolution() => {
+                let on = b.evolvable(k).max_by(|&x, &y| b.units[x].dps().total_cmp(&b.units[y].dps())).map(|i| b.units[i].pos);
+                on.map(|p| b.play_card(i, p).is_ok()).unwrap_or(false)
+            }
             CardKind::Thunder => {
                 // Cast on the biggest cluster of monsters.
                 let best = b.enemies.iter().map(|e| e.pos).max_by_key(|p| {
@@ -73,12 +152,16 @@ fn bot_turn(b: &mut Battle) {
     }
 }
 
-fn play_out(b: &mut Battle) {
+fn play_out(b: &mut Battle, skill: Skill) {
     let dt = 1.0 / 60.0;
     let mut n = 0u32;
     while b.outcome.is_none() && n < 60 * 900 {
         if n % 30 == 0 {
             bot_turn(b);
+            bot_levels(b, skill.levels);
+            if skill.discard {
+                bot_discard(b);
+            }
         }
         b.update(dt);
         n += 1;
@@ -100,7 +183,7 @@ fn best_fighter(run: &Run, fits: impl Fn(&Card) -> bool) -> Option<usize> {
         .filter(|&d| fits(&run.deck[d]))
         .max_by_key(|&d| {
             let c = &run.deck[d];
-            (c.kind.is_fighter() as i32) * 1000 + (c.kind != c.kind.base_form()) as i32 * 100 + c.runes as i32 * 10
+            (c.kind.is_fighter() as i32) * 1000 + c.runes as i32 * 10
         })
 }
 
@@ -179,19 +262,20 @@ fn between(run: &mut Run, style: Style, rng: &mut Rng) {
                 run.go_to(i);
                 let v = run.visit().cloned().unwrap();
                 if style != Style::Miser {
-                    for i in 0..v.wares.len() {
+                    let mut wares: Vec<usize> = (0..v.wares.len()).collect();
+                    if v.npc == Npc::Centaur && style == Style::Sensible {
+                        wares = vec![1, 2, 0]; // the Barbarian hits hardest
+                    }
+                    for i in wares {
+                        let have = |k: CardKind| run.deck.iter().filter(|c| c.kind == k).count();
                         let good = match v.wares[i] {
+                            // No more evolutions than heroes to play them on.
+                            Some(Ware::Card(k)) if k.is_evolution() => have(k) < have(k.base_form()),
                             Some(Ware::Card(k)) => k.is_fighter() || k == CardKind::Thunder || k == CardKind::Curse,
                             _ => true,
                         };
                         if good || style == Style::Random {
                             run.buy(i);
-                        }
-                    }
-                    while v.npc == Npc::Centaur {
-                        let Some(d) = best_fighter(run, |c| c.kind.evolution().is_some()) else { break };
-                        if !run.evolve(d) {
-                            break;
                         }
                     }
                     if v.npc == Npc::OldLady {
@@ -212,7 +296,7 @@ fn between(run: &mut Run, style: Style, rng: &mut Rng) {
 }
 
 /// Plays a whole run. Returns it with the stage it ended on.
-fn bot_run(seed: u64, style: Style) -> Run {
+fn bot_run(seed: u64, style: Style, skill: Skill) -> Run {
     let mut run = Run::new(seed);
     let mut rng = Rng::new(seed ^ 0xB07);
     let mut guard = 0;
@@ -220,7 +304,7 @@ fn bot_run(seed: u64, style: Style) -> Run {
         guard += 1;
         assert!(guard < 200, "the run never ends");
         if run.phase == Phase::Battle {
-            play_out(run.battle.as_mut().unwrap());
+            play_out(run.battle.as_mut().unwrap(), skill);
             if run.battle.as_ref().unwrap().outcome.is_none() {
                 let b = run.battle.as_ref().unwrap();
                 for u in &b.units {
@@ -239,13 +323,13 @@ fn bot_run(seed: u64, style: Style) -> Run {
     run
 }
 
-fn bot_table(style: Style, n: u64) -> (usize, Vec<usize>) {
+fn bot_table(style: Style, skill: Skill, n: u64) -> (usize, Vec<usize>) {
     let hs: Vec<_> = (0..4u64)
         .map(|t| {
             std::thread::spawn(move || {
                 (0..n / 4)
                     .map(|i| {
-                        let r = bot_run((i * 4 + t + 1) * 7717, style);
+                        let r = bot_run((i * 4 + t + 1) * 7717, style, skill);
                         (r.stage, r.collected, r.deck.len(), r.artifacts.len(), r.crystals)
                     })
                     .collect::<Vec<_>>()
@@ -260,7 +344,7 @@ fn bot_table(style: Style, n: u64) -> (usize, Vec<usize>) {
     let wins = fell[STAGES.len()];
     let avg = |f: &dyn Fn(&(usize, i32, usize, usize, i32)) -> f32| all.iter().map(f).sum::<f32>() / all.len() as f32;
     println!(
-        "{style:?}: {wins}/{} wins. Lost on stage 1..9: {:?}. Average stages cleared {:.1}, score {:.0}, deck {:.0}, artifacts {:.1}, unspent {:.0}",
+        "{style:?} {skill:?}: {wins}/{} wins. Lost on stage 1..9: {:?}. Average stages cleared {:.1}, score {:.0}, deck {:.0}, artifacts {:.1}, unspent {:.0}",
         all.len(),
         &fell[..STAGES.len()],
         avg(&|r| r.0 as f32),
@@ -274,11 +358,24 @@ fn bot_table(style: Style, n: u64) -> (usize, Vec<usize>) {
 
 #[test]
 fn bot_runs() {
-    let (wins, _) = bot_table(Style::Sensible, 200);
+    let (wins, _) = bot_table(Style::Sensible, FULL, 200);
     assert!((30..=150).contains(&wins), "a sensible bot should win some runs and lose some: {wins}/200");
-    let (lucky, _) = bot_table(Style::Random, 80);
-    let (miser, _) = bot_table(Style::Miser, 40);
+    let (lucky, _) = bot_table(Style::Random, FULL, 80);
+    let (miser, _) = bot_table(Style::Miser, FULL, 40);
     assert!(lucky < 16 && miser < 4, "choices should matter: random {lucky}/80, miser {miser}/40");
+}
+
+/// How much battle levels and discarding move the careful bot.
+/// `HOA_RUNS=2000 cargo test --release -- --ignored --nocapture levels_and_discards`
+#[test]
+#[ignore]
+fn levels_and_discards_compared() {
+    let n = std::env::var("HOA_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
+    for (levels, discard) in
+        [(Levels::Never, false), (Levels::Never, true), (Levels::Rescue, false), (Levels::Keen, false), (Levels::Keen, true)]
+    {
+        bot_table(Style::Sensible, Skill { levels, discard }, n);
+    }
 }
 
 #[test]
@@ -430,8 +527,168 @@ fn artifacts_change_the_battle() {
     assert_eq!(b.outcome, Some(Outcome::Lost));
 }
 
+/// A battle with `card` played at a free spot, and enough Arcana.
+fn battle_with(card: Card, mods: &Mods) -> Battle {
+    let mut b = Battle::new(&[card], &plan(0, 3), mods, 3);
+    b.arcana = 1000;
+    b.play_card(0, vec2(171.0, 170.0)).unwrap();
+    b
+}
+
 #[test]
-fn an_evolved_hero_keeps_its_runes() {
+fn battle_levels_use_the_originals_prices_and_gains() {
+    let near = |a: f32, b: f32| assert!((a - b).abs() < 0.01, "{a} is not {b}");
+    let mut b = battle_with(Card::new(CardKind::Archer), &Mods::default());
+    b.arcana = 180;
+    b.units[1].hp = 1.0;
+    for (left, hp) in [(150, 84.0), (90, 100.8), (0, 120.96)] {
+        assert!(b.upgrade(1));
+        assert_eq!(b.arcana, left, "30, then 60, then 90");
+        near(b.units[1].max_hp, hp);
+        near(b.units[1].hp, hp);
+    }
+    let u = &b.units[1];
+    near(u.dmg, 10.0);
+    near(u.range, 140.0 * 1.25f32.powi(3));
+    near(u.delay, 1.15 * 0.9325f32.powi(3));
+    b.arcana = 1000;
+    assert!(!b.upgrade(1), "three levels at most");
+    assert_eq!(b.arcana, 1000);
+    // The Summoner only gains health, and stops at three too.
+    b.units[0].hp = 20.0;
+    assert!(b.upgrade(0) && b.upgrade(0) && b.upgrade(0) && !b.upgrade(0));
+    near(b.units[0].hp, 200.0 * 1.728);
+    near(b.units[0].dmg, SUMMONER.dmg);
+    // Not without the Arcana, and a level doesn't change the sacrifice.
+    let mut b = battle_with(Card::new(CardKind::Warrior), &Mods::default());
+    b.arcana = 29;
+    assert!(!b.upgrade(1));
+    b.arcana = 30;
+    assert!(b.upgrade(1));
+    near(b.units[1].dmg, 7.0);
+    b.sacrifice(1);
+    assert_eq!(b.arcana, SACRIFICE_ARCANA);
+}
+
+#[test]
+fn an_evolution_card_turns_a_matching_hero() {
+    let mut deck = starting_deck();
+    deck.push(Card::new(CardKind::Hunter));
+    apply_rune(&mut deck[0], 1, RuneStat::Damage);
+    let mut b = Battle::new(&deck, &plan(0, 3), &Mods::default(), 3);
+    assert!(b.hand.iter().all(|c| c.kind.is_hero()), "never in the opening hand");
+    b.arcana = 1000;
+    b.hand.push(Card::new(CardKind::Hunter));
+    let spot = vec2(171.0, 170.0);
+    let h = b.hand.len() - 1;
+    assert!(b.play_card(h, spot).unwrap_err().contains("stays in your hand"));
+    assert_eq!((b.hand.len(), b.arcana), (h + 1, 1000), "nothing is lost with no Archer out");
+    let w = b.hand.iter().position(|c| c.kind == CardKind::Warrior).unwrap();
+    b.play_card(w, vec2(230.0, 170.0)).unwrap();
+    let a = b.hand.iter().position(|c| c.kind == CardKind::Archer).unwrap();
+    b.play_card(a, spot).unwrap();
+    let h = b.hand.iter().position(|c| c.kind == CardKind::Hunter).unwrap();
+    assert!(b.play_card(h, vec2(230.0, 170.0)).is_err(), "not on a Warrior");
+    let before = b.arcana;
+    b.units[2].hp = 3.0;
+    b.play_card(h, spot).unwrap();
+    assert_eq!(b.arcana, before - EVOLVE_ARCANA);
+    let u = &b.units[2];
+    assert_eq!(u.kind, crate::battle::UnitKind::Hero(CardKind::Hunter));
+    assert_eq!((u.dmg, u.hp, u.max_hp, u.range), (13.0, 85.0, 85.0, 225.0), "its rune counts, and it heals");
+    assert!(!b.hand.iter().any(|c| c.kind == CardKind::Hunter));
+    // The next stage starts from the deck: an Archer again, and the card is back.
+    let b = Battle::new(&deck, &plan(1, 3), &Mods::default(), 4);
+    assert!(b.hand.iter().any(|c| c.kind == CardKind::Archer));
+    assert!(b.deck.iter().any(|c| c.kind == CardKind::Hunter));
+}
+
+#[test]
+fn evolving_never_makes_a_hero_weaker() {
+    use CardKind::*;
+    let horn = Mods::new(&[Artifact::WarHorn, Artifact::WarBanner], &[], None);
+    for base in [Archer, Warrior, Mage] {
+        for level in 0..=UPGRADE_MAX {
+            for (dmg, speed, range, hp) in [(0, 0, 0, 0), (12, 0, 0, 0), (0, 3, 0, 0), (20, 2, 6, 6), (1, 1, 1, 1)] {
+                for spells in [vec![], vec![Endurance, Curse, EagleEyes], vec![EagleEyes; 4], vec![Curse; 3]] {
+                    for mods in [&Mods::default(), &horn] {
+                        let mut c = Card::new(base);
+                        for (n, stat) in [(dmg, RuneStat::Damage), (speed, RuneStat::AttackSpeed), (range, RuneStat::Range), (hp, RuneStat::Health)] {
+                            (0..n).for_each(|_| apply_rune(&mut c, 2, stat));
+                        }
+                        let mut b = battle_with(c, mods);
+                        for k in &spells {
+                            b.hand.push(Card::new(*k));
+                            b.play_card(0, vec2(171.0, 170.0)).unwrap();
+                        }
+                        (0..level).for_each(|_| b.units[1].level_up());
+                        let old = b.units[1].clone();
+                        let u = &mut b.units[1];
+                        assert!(u.evolve());
+                        assert!(u.max_hp >= old.max_hp && u.dmg >= old.dmg && u.range >= old.range && u.regen >= old.regen);
+                        assert!(u.dps() >= old.dps() * 0.9999, "{base:?} level {level}: {} to {}", old.dps(), u.dps());
+                        assert_eq!((u.level, u.curse_stacks, u.hp), (old.level, old.curse_stacks, u.max_hp));
+                        assert!(!u.evolve(), "no second evolution");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_level_on_an_evolved_hero_uses_its_own_gains() {
+    let mut b = battle_with(Card::new(CardKind::Warrior), &Mods::default());
+    b.units[1].evolve();
+    assert!(b.upgrade(1));
+    let u = &b.units[1];
+    assert!((u.dmg - 25.0 * 1.135).abs() < 0.01 && u.stun_s == 2.0 && (u.delay - 0.7 * 0.865).abs() < 1e-4);
+    let mut b = battle_with(Card::new(CardKind::Archer), &Mods::default());
+    assert!(b.upgrade(1));
+    b.units[1].evolve();
+    assert!((b.units[1].crit_x - 1.65).abs() < 1e-4, "levels bought before evolving count too");
+}
+
+#[test]
+fn a_discard_goes_under_the_deck_and_draws_the_top_card() {
+    let mut b = Battle::new(&starting_deck(), &plan(0, 3), &Mods::default(), 3);
+    let kinds = |v: &[Card]| v.iter().map(|c| c.kind).collect::<Vec<_>>();
+    let (hand, deck, arcana, timer) = (kinds(&b.hand), kinds(&b.deck), b.arcana, b.draw_timer);
+    assert!(b.discard(1));
+    assert_eq!((b.hand.len(), b.deck.len()), (hand.len(), deck.len()));
+    assert_eq!(b.hand[1].kind, *deck.last().unwrap());
+    assert_eq!(b.deck[0].kind, hand[1], "at the bottom: drawn last");
+    assert_eq!((b.arcana, b.draw_timer), (arcana, timer), "free, and the usual draw goes on");
+    assert!(!b.discard(0), "not again straight away");
+    b.start();
+    for _ in 0..(60 * 5 + 2) {
+        b.update(1.0 / 60.0);
+    }
+    assert!(b.discard(0));
+    // Every card still comes up, the discarded ones last.
+    let mut seen = 0;
+    while let Some(c) = b.deck.pop() {
+        seen += 1;
+        if b.deck.len() == 1 {
+            assert_eq!(b.deck[0].kind, *[hand[0]].first().unwrap());
+        }
+        let _ = c;
+    }
+    assert_eq!(seen, deck.len());
+    // With an empty deck the same card would come straight back.
+    b.discard_wait = 0.0;
+    assert!(!b.can_discard() && !b.discard(0));
+    // A half used Thunder keeps the uses it has left.
+    let mut t = Card::new(CardKind::Thunder);
+    t.charges = 1;
+    b.hand[0] = t;
+    b.deck.push(Card::new(CardKind::Cure));
+    assert!(b.discard(0));
+    assert_eq!((b.deck[0].kind, b.deck[0].charges), (CardKind::Thunder, 1));
+}
+
+#[test]
+fn chiron_sells_evolution_cards() {
     let mut run = Run::new(4);
     run.take_path(0);
     run.battle.as_mut().unwrap().outcome = Some(Outcome::Won);
@@ -440,17 +697,15 @@ fn an_evolved_hero_keeps_its_runes() {
     run.routes[0].npcs = vec![Npc::Centaur];
     run.take_route(0);
     run.crystals = EVOLVE_PRICE;
-    let d = run.deck.iter().position(|c| c.kind == CardKind::Archer).unwrap();
-    apply_rune(&mut run.deck[d], 1, RuneStat::Damage);
-    assert!(run.evolve(d));
-    assert_eq!((run.crystals, run.deck[d].kind, run.deck[d].runes), (0, CardKind::Hunter, 1));
-    assert_eq!(run.deck[d].hero_stats().dmg, 13.0);
-    assert!(!run.evolve(d), "no second evolution");
+    let n = run.deck.len();
+    assert!(run.buy(1));
+    assert_eq!((run.crystals, run.deck.len(), run.deck[n].kind), (0, n + 1, CardKind::Barbarian));
+    assert!(!run.buy(0), "no crystals left");
 }
 
 fn play_stage(stage: usize, deck: &[Card], seed: u64) -> (Option<Outcome>, f32, i32, f32, usize) {
     let mut b = Battle::new(deck, &plan(stage, seed), &Mods::default(), seed);
-    play_out(&mut b);
+    play_out(&mut b, FULL);
     let shp = b.summoner().map(|u| u.hp).unwrap_or(0.0);
     (b.outcome, b.time, b.arcana + b.ring_arcana_left(), shp, b.total_enemies)
 }

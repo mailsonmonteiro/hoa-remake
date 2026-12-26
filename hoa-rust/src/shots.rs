@@ -8,7 +8,8 @@ use crate::run::{Phase, Run};
 use crate::{App, Screen};
 use macroquad::prelude::*;
 
-pub const NAMES: [&str; 19] = [
+pub const NAMES: [&str; 23] = [
+    "level_hero", "level_summoner", "evolve", "discard",
     "maiden", "prize", "prize_rune", "boss_artifact", "maiden_later", "stops_a", "stops_b", "trainer", "centaur", "mage",
     "dealer", "witch", "path_a", "path_b", "oldlady", "boss3", "boss6", "boss9", "results",
 ];
@@ -47,7 +48,7 @@ fn visit(run: &mut Run, npc: Npc) {
 }
 
 fn boss(run: &mut Run, stage: usize) {
-    for k in [CardKind::Hunter, CardKind::Barbarian, CardKind::FireMage, CardKind::Archer] {
+    for k in [CardKind::Warrior, CardKind::Mage, CardKind::Archer] {
         run.deck.push(Card::new(k));
     }
     run.artifacts = vec![Artifact::WarBanner, Artifact::DeepWells, Artifact::SplitCore];
@@ -64,6 +65,11 @@ fn boss(run: &mut Run, stage: usize) {
             let i = b.deck.iter().position(|c| c.kind.is_hero()).unwrap();
             let c = b.deck.remove(i);
             b.hand.push(c);
+        }
+    }
+    for i in 0..b.units.len() {
+        if i % 2 == 0 {
+            b.units[i].evolve();
         }
     }
     for u in b.units.iter_mut() {
@@ -93,6 +99,8 @@ pub fn setup(app: &mut App, name: &str) {
     let mut run = Run::new(4242);
     app.screen = Screen::Play;
     app.paused = true;
+    app.selected_card = None;
+    app.selected_hero = None;
     match name {
         "maiden" => {}
         "prize" => {
@@ -178,6 +186,38 @@ pub fn setup(app: &mut App, name: &str) {
             }
         }
         "oldlady" => visit(&mut run, Npc::OldLady),
+        "level_hero" | "level_summoner" | "evolve" | "discard" => {
+            run.deck.push(Card::new(CardKind::Barbarian));
+            skip_to_stage(&mut run, 1);
+            let b = run.battle.as_mut().unwrap();
+            b.arcana = 400;
+            for (x, y) in [(171.0, 175.0), (240.0, 130.0), (250.0, 200.0), (330.0, 160.0)] {
+                if let Some(i) = b.hand.iter().position(|c| c.kind.is_fighter()) {
+                    let _ = b.play_card(i, vec2(x, y));
+                }
+            }
+            b.start();
+            (0..600).for_each(|_| b.update(1.0 / 60.0));
+            for i in 0..b.units.len() {
+                (0..i.min(3)).for_each(|_| {
+                    b.upgrade(i);
+                });
+            }
+            (0..70).for_each(|_| b.update(1.0 / 60.0));
+            b.arcana = 85;
+            if !b.hand.iter().any(|c| c.kind == CardKind::Barbarian) {
+                b.hand.push(Card::new(CardKind::Barbarian));
+            }
+            match name {
+                "level_hero" => app.selected_hero = Some(b.units[2].id),
+                "level_summoner" => app.selected_hero = Some(b.units[0].id),
+                "evolve" => app.selected_card = b.hand.iter().position(|c| c.kind == CardKind::Barbarian),
+                _ => {
+                    app.selected_card = Some(0);
+                    b.discard_wait = 3.2;
+                }
+            }
+        }
         "boss3" => boss(&mut run, 2),
         "boss6" => boss(&mut run, 5),
         "boss9" => boss(&mut run, 8),

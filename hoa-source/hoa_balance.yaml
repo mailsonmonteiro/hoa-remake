@@ -113,6 +113,27 @@ remake_changes:
       remake: "a Cleric draws 5 Arcana every 5 s, as much as the Summoner"
       cleric_draw: 5
       code: hoa-rust src/data.rs CLERIC_DRAW, src/battle.rs update
+    - id: 13
+      date: 2026-12-25
+      name: Battle levels are back
+      where: combat.in_stage_upgrade_button
+      original: "written, with these prices and gains, but the button is switched off in the 2023 file"
+      remake: "click a hero or the Summoner and pay 30, then 60, then 90 Arcana: +20% max health, a full heal and the class's own gains. Lasts for that hero in that stage."
+      code: hoa-rust src/data.rs UPGRADE_PRICE, level_gain; src/battle.rs upgrade
+    - id: 14
+      date: 2026-12-25
+      name: Evolution is a card you play on a hero
+      where: progression.characters.centaur
+      original: "no evolution (Hunter, Barbarian and Fire Mage are unused)"
+      remake: "Chiron sells evolution cards. Played on a matching hero in the field, one turns it into the stronger class until the stage ends. Replaces evolving a deck card for good (change 8)."
+      code: hoa-rust src/battle.rs evolve; src/data.rs EVOLVE_ARCANA; src/progression.rs EVOLVE_PRICE
+    - id: 15
+      date: 2026-12-25
+      name: Discard a card to draw another
+      where: cards_and_deck.deck_rules.discard_remake
+      original: none
+      remake: "a card from the hand goes under the deck and the top card takes its place at once"
+      code: hoa-rust src/data.rs DISCARD_WAIT; src/battle.rs discard
   choices_where_the_original_was_unclear:
     # Made by the remake before the change log started; values are what the build uses.
     - {id: stage_8, where: run_structure.stages, value: "stage 8 added, wave_tiers [22, 28, 34, 40, 46]; scored on crystals (run length: see change 5)"}
@@ -120,7 +141,7 @@ remake_changes:
     - {id: challenge_buttons, where: run_structure.challenge_level, value: "gone since change 10"}
     - {id: shop_slot, where: shop_and_runes.buying.multiple_purchases_remake, value: "a bought ware leaves its slot empty (now at the characters, change 8)"}
     - {id: curse_timing, where: cards_and_deck.spell_effects.Curse_remake, value: "the curse is applied after the hit's damage lands"}
-    - {id: upgrade_button, where: combat.in_stage_upgrade_button, value: "not in the build"}
+    - {id: upgrade_button, where: combat.in_stage_upgrade_button, value: "back since change 13"}
     - {id: slime_spacing, where: combat.monster_behaviour, value: "light separation so slimes do not stack on one spot (visual only)"}
     - {id: fast_forward, where: none, value: "1x / 20x speed toggle"}
 progression:  # REMAKE, all of it (changes 5 to 10).
@@ -192,8 +213,12 @@ progression:  # REMAKE, all of it (changes 5 to 10).
     trainer: {Archer: 120, Warrior: 120, Mage: 120, Cleric: 80}  # original prices; START: Cleric
     mage: {shows: 3, Thunder: 120, Cure: 40, Endurance: 40, Curse: 40, Eagle Eyes: 30}  # original prices; START: Cure, Eagle Eyes
     centaur:
-      price: 200  # START (150 before a box could hold several characters)
-      evolutions:  # damage, delay, range are the original's unused heroes. START: hp, Barbarian regen, splash reach. Cost and runes stay.
+      sells: "one card of each evolution per visit"  # REMAKE change 14
+      price: 120  # START, change 14: crystals per card (200 when it changed a deck card for good)
+      play_cost_arcana: 10  # START, change 14. The test bot wins 41% at 10, 23% at 20, 6% at 50 (45% before change 14)
+      play_rule: "on an Archer, Warrior or Mage in the field; the card then goes until the next stage. With no matching hero it stays in the hand. Never in the opening hand."
+      carries_over: "runes, artifacts, weapon spells and battle levels, counted with the new class's own gains; health, damage, range and damage per second never end up lower than before. It heals fully and strikes at once."
+      evolutions:  # damage, delay, range are the original's unused heroes. START: hp, Barbarian regen, splash reach.
         - {from: Archer, to: Hunter, code: Hunter, hp: 85, damage: 8, delay_s: 0.9, range: 225, regen: 0, arrows: 2, crit_chance: 0.4, crit_x: 1.5}
         - {from: Warrior, to: Barbarian, code: Barbarian, hp: 140, damage: 25, delay_s: 0.7, range: 100, regen: 1, stun_chance: 0.25, stun_reach_px: 300, stun_s: 1.5}
         - {from: Mage, to: Fire Mage, code: FireMage, hp: 70, damage: 24, delay_s: 1.6, range: 200, regen: 0, splash_share: 0.25, splash_reach_px: 60}
@@ -586,6 +611,10 @@ cards_and_deck:
     draw_interval_s: 10
     draw_rule: "DeckIcon.CD counts down with game time; when CD <= 0 AND hand < 7: draw 1 and reset CD to 10. If the hand is full the timer stays at 0 and a card is drawn as soon as there is room."
     deck_exhaustion: "no reshuffle, no discard pile: when cardsDrawn reaches deck length nothing more is drawn that stage"
+    discard_remake:  # REMAKE change 15
+      wait_s: 5  # START: game time between two discards
+      cost_arcana: 0
+      rule: "the card goes to the bottom of the deck and the top card takes its place in the hand at once; the normal draw timer goes on. Not with an empty deck, where the same card would come straight back. A Thunder keeps the uses it has left."
     before_first_wave: "time scale is 0 until \"next wave\" is pressed, so the draw timer does not run, but cards CAN be played (Pause = 1 is allowed)."
     play_conditions: "click card when Dinheiro >= Preco, card visible, Pause <= 1, no builder active. Right-click / Esc / clicking the card again cancels."
     after_play: "Discard(): Cargas -= 1; when Cargas <= 0 the card is destroyed (cards without charges have Cargas 0 -> destroyed after one use)."
@@ -923,9 +952,22 @@ combat:
   unit_death: "HP <= 0 -> custom action Die -> destroyed (Summoner: Defeat)"
   regen: "if Regen_factor > 0: every 1 s Cure(uid, Regen_factor) (HP capped at HP_max)"
   in_stage_upgrade_button:
-    remake: "not in the build"  # REMAKE
+    remake:  # REMAKE change 13: back in the build, with the original's numbers
+      first_price: 30
+      price_step: 30  # each next level on the same hero costs this much more
+      max_level: 3  # START for the Cleric and the Summoner (no limit in the original)
+      hp_x: 1.2  # and a full heal
+      gains_per_level:  # the original's. Cleric and Summoner: health only
+        Archer: {dmg_add: 1, dmg_x: 1, range_x: 1.25, delay_x: 0.9325, stun_add_s: 0, crit_x: 1}
+        Warrior: {dmg_add: 2, dmg_x: 1, range_x: 1, delay_x: 0.865, stun_add_s: 0, crit_x: 1}
+        Mage: {dmg_add: 2, dmg_x: 1, range_x: 1.0675, delay_x: 0.9325, stun_add_s: 0, crit_x: 1}
+        Hunter: {dmg_add: 0, dmg_x: 1.0675, range_x: 1.135, delay_x: 0.9325, stun_add_s: 0, crit_x: 1.1}
+        Barbarian: {dmg_add: 0, dmg_x: 1.135, range_x: 1, delay_x: 0.865, stun_add_s: 0.5, crit_x: 1}
+        FireMage: {dmg_add: 0, dmg_x: 1.135, range_x: 1.0675, delay_x: 0.9325, stun_add_s: 0, crit_x: 1}
+      sacrifice: "still pays the same at any level"
+      lasts: "until that hero falls or the stage ends"
     source: "Controle das Torres [UpGrade/Sacrifice]"
-    availability: "click a unit to toggle btn_UpGrade / btn_Sacrifice. unclear whether btn_UpGrade is actually spawned per unit in this build (the healthbar/button spawn function body is not in the sheet); sacrifice works."
+    availability: "click a unit to toggle btn_UpGrade / btn_Sacrifice. The only event that spawns btn_UpGrade, the level stars and btn_Sacrifice (Controle de Criacao, event 53) is disabled in the 2023 file, so neither button can be reached there (read again 2026-12-25)."
     condition: "Nivel <= 2 (max 3 upgrades), Dinheiro >= Preço"
     price: "starts at 30 (btn_UpGrade.Preço), +30 after each purchase on that button"
     all_units: "HP_max *= 1.2; HP = HP_max"

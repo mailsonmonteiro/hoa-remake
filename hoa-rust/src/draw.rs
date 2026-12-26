@@ -225,6 +225,17 @@ pub fn draw_hero_shape(kind: UnitKind, pos: Vec2, r: f32, facing: Vec2, flash: f
 
 /// A gold star: this hero has evolved.
 pub fn star(c: Vec2, r: f32) {
+    star_in(c, r, GILT);
+}
+
+/// Blue stars for battle levels, in a row centred on `c`.
+fn level_stars(c: Vec2, level: u8) {
+    for i in 0..level {
+        star_in(c + vec2((i as f32 - (level as f32 - 1.0) / 2.0) * 10.5, 0.0), 4.4, Color::new(0.55, 0.85, 1.0, 1.0));
+    }
+}
+
+fn star_in(c: Vec2, r: f32, color: Color) {
     let pts: Vec<Vec2> = (0..10)
         .map(|i| {
             let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::PI / 5.0;
@@ -233,7 +244,7 @@ pub fn star(c: Vec2, r: f32) {
         .collect();
     draw_circle(c.x, c.y, r * 1.05, INK);
     for i in 0..10 {
-        draw_triangle(c, pts[i], pts[(i + 1) % 10], GILT);
+        draw_triangle(c, pts[i], pts[(i + 1) % 10], color);
     }
 }
 
@@ -257,6 +268,7 @@ pub fn draw_unit(u: &Unit, selected: bool, target: Option<Vec2>, drawing: bool, 
     // A sprite's position is its feet, so its bar sits just under them.
     let bar_y = if sprite { 6.0 } else { u.radius() + 7.0 };
     hp_bar(u.pos + vec2(0.0, bar_y), if u.is_summoner() { 38.0 } else { 26.0 }, u.hp / u.max_hp, col);
+    level_stars(u.pos + vec2(0.0, bar_y + 11.0), u.level);
 }
 
 pub fn enemy_color(k: EnemyKind) -> Color {
@@ -270,8 +282,15 @@ pub fn enemy_color(k: EnemyKind) -> Color {
     }
 }
 
-/// A monster's body, on the map or as an icon.
+/// A monster as an icon: its sheet's resting frame, or the shape.
 pub fn draw_monster(kind: EnemyKind, pos: Vec2, r: f32, squish: f32, flash: bool) {
+    if !crate::monsters::draw_icon(kind, pos, r) {
+        draw_monster_shape(kind, pos, r, squish, flash);
+    }
+}
+
+/// The placeholder shape for a monster, used until its sheet is imported.
+fn draw_monster_shape(kind: EnemyKind, pos: Vec2, r: f32, squish: f32, flash: bool) {
     // Slimes are flatter balls.
     draw_ellipse(pos.x, pos.y + r * 0.8, r, r * 0.3, 0.0, Color::new(0.0, 0.0, 0.0, 0.25));
     let line = if r < 14.0 { 2.0 } else { 2.5 };
@@ -377,11 +396,16 @@ pub fn draw_monster(kind: EnemyKind, pos: Vec2, r: f32, squish: f32, flash: bool
     }
 }
 
-pub fn draw_enemy(e: &Enemy) {
+/// `target`: where the unit it is after stands. `speed`: the stage's monster
+/// speed. Both only pick the animation and facing.
+pub fn draw_enemy(e: &Enemy, target: Option<Vec2>, speed: f32) {
     let r = e.radius();
-    let squish = (e.phase).sin() * if e.kind.is_boss() { 0.04 } else { 0.08 };
-    let pos = e.pos + vec2(0.0, squish * r * 2.0);
-    draw_monster(e.kind, pos, r, squish, e.flash > 0.0);
+    let mut pos = e.pos;
+    if !crate::monsters::draw_enemy_sprite(e, target, speed) {
+        let squish = (e.phase).sin() * if e.kind.is_boss() { 0.04 } else { 0.08 };
+        pos.y += squish * r * 2.0;
+        draw_monster_shape(e.kind, pos, r, squish, e.flash > 0.0);
+    }
     if e.shield > 0.0 {
         draw_ellipse_lines(pos.x, pos.y, r * 1.35, r * 1.2, 0.0, 2.0, Color::new(0.55, 0.75, 1.0, 0.8));
     }
@@ -488,8 +512,9 @@ pub fn draw_effect(e: &Effect) {
             draw_ellipse_lines(e.pos.x, e.pos.y, r, r * PERSPECTIVE, 0.0, 3.0, Color::new(1.0, 0.85, 0.5, 0.7 * a));
         }
         EffectKind::Gaze(to) => {
-            draw_line(e.pos.x, e.pos.y - 4.0, to.x, to.y, 7.0, Color::new(0.9, 0.2, 0.3, 0.45 * a));
-            draw_line(e.pos.x, e.pos.y - 4.0, to.x, to.y, 2.5, Color::new(1.0, 0.8, 0.8, a));
+            let from = crate::monsters::gaze_from(e.pos, *to);
+            draw_line(from.x, from.y, to.x, to.y, 7.0, Color::new(0.9, 0.2, 0.3, 0.45 * a));
+            draw_line(from.x, from.y, to.x, to.y, 2.5, Color::new(1.0, 0.8, 0.8, a));
         }
         EffectKind::Mend => {
             let r = SKULL_HEAL.1 * (0.3 + 0.7 * k);
@@ -573,9 +598,12 @@ pub fn draw_card(card: &Card, r: Rect, affordable: bool, selected: bool) {
 
     let icon_c = vec2(r.x + r.w / 2.0, r.y + r.h * if small { 0.58 } else { 0.45 });
     let s = if small { 12.0 } else { 20.0 };
-    if card.kind.is_hero() {
+    if card.kind.is_evolution() {
+        draw_circle(icon_c.x, icon_c.y, s * 1.05, Color::new(0.98, 0.78, 0.25, 0.45));
+    }
+    if !card.kind.is_spell() {
         draw_hero_icon(UnitKind::Hero(card.kind), icon_c, s * 0.8, vec2(0.0, 1.0), 0.0);
-        if card.kind != card.kind.base_form() {
+        if card.kind.is_evolution() {
             star(vec2(r.x + 10.0, r.y + r.h * 0.62), if small { 5.0 } else { 7.0 });
         }
     } else {
@@ -620,6 +648,6 @@ pub fn draw_card(card: &Card, r: Rect, affordable: bool, selected: bool) {
     }
 }
 
-fn fmt_num(x: f32) -> String {
+pub fn fmt_num(x: f32) -> String {
     if (x - x.round()).abs() < 0.01 { format!("{}", x.round() as i32) } else { format!("{x:.1}") }
 }

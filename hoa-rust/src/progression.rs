@@ -9,8 +9,9 @@ use crate::rng::Rng;
 
 /// START: crystals paid when you turn down all three boss artifacts.
 pub const BOSS_SKIP_CRYSTALS: i32 = 150;
-/// START: price of an evolution at the centaur.
-pub const EVOLVE_PRICE: i32 = 200;
+/// START: price of an evolution card at the centaur (200 when it changed a card
+/// for good, before change 14).
+pub const EVOLVE_PRICE: i32 = 120;
 /// START: chances (percent) that a box holds 1, 2 or 3 characters. The boxes of
 /// one choice never all hold the same number, and the box with more
 /// characters has the heavier monsters.
@@ -269,7 +270,7 @@ impl Npc {
     pub fn trade(self) -> &'static str {
         match self {
             Npc::Trainer => "hero cards",
-            Npc::Centaur => "evolutions",
+            Npc::Centaur => "evolution cards",
             Npc::Mage => "spell cards",
             Npc::Dealer => "artifacts",
             Npc::Witch => "risky pacts",
@@ -281,7 +282,7 @@ impl Npc {
     pub fn greeting(self) -> &'static str {
         match self {
             Npc::Trainer => "Fresh recruits, ready to fight. Who do you need?",
-            Npc::Centaur => "I have taught heroes before. Show me one worth my time.",
+            Npc::Centaur => "I have taught heroes before. Take my lessons into battle.",
             Npc::Mage => "Careful with these. Some of them bite.",
             Npc::Dealer => "Each of these outlived its owner. A fair price, no questions.",
             Npc::Witch => "A small curse for your next fight. Survive it and I pay well.",
@@ -299,11 +300,12 @@ pub fn card_price(k: CardKind) -> i32 {
         CardKind::Cleric => 80,
         CardKind::Endurance | CardKind::Curse | CardKind::Cure => 40,
         CardKind::EagleEyes => 30,
-        _ => 0,
+        CardKind::Hunter | CardKind::Barbarian | CardKind::FireMage => EVOLVE_PRICE,
     }
 }
 
 pub const TRAINER_CARDS: [CardKind; 4] = [CardKind::Archer, CardKind::Warrior, CardKind::Mage, CardKind::Cleric];
+pub const CENTAUR_CARDS: [CardKind; 3] = [CardKind::Hunter, CardKind::Barbarian, CardKind::FireMage];
 pub const MAGE_CARDS: [CardKind; 5] =
     [CardKind::Thunder, CardKind::Cure, CardKind::Endurance, CardKind::Curse, CardKind::EagleEyes];
 

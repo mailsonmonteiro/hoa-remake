@@ -194,11 +194,11 @@ pub fn fx_transform(dir: Vec2, rotates: bool, centre: Vec2) -> (bool, f32, Vec2)
     }
 }
 
-fn clip_len(c: &ClipDef) -> f32 {
+pub(crate) fn clip_len(c: &ClipDef) -> f32 {
     c.frames.len() as f32
 }
 
-fn first_hit(c: &ClipDef) -> f32 {
+pub(crate) fn first_hit(c: &ClipDef) -> f32 {
     c.hits.first().copied().unwrap_or(clip_len(c) * 0.5)
 }
 
@@ -300,6 +300,13 @@ fn tint(kind: UnitKind) -> (Color, f32) {
     }
 }
 
+pub(crate) fn load_png(png: &[u8]) -> Option<Texture2D> {
+    let img = Image::from_file_with_format(png, Some(ImageFormat::Png)).ok()?;
+    let t = Texture2D::from_image(&img);
+    t.set_filter(FilterMode::Linear);
+    Some(t)
+}
+
 fn with_sheet<R>(kind: UnitKind, f: impl FnOnce(&SheetDef, &Texture2D, &[Option<Texture2D>]) -> R) -> Option<R> {
     let k = key(kind)?;
     let idx = SHEETS.iter().position(|s| s.hero == k)?;
@@ -309,14 +316,7 @@ fn with_sheet<R>(kind: UnitKind, f: impl FnOnce(&SheetDef, &Texture2D, &[Option<
             SHEETS
                 .iter()
                 .map(|s| {
-                    let load = |png: &[u8]| {
-                        Image::from_file_with_format(png, Some(ImageFormat::Png)).ok().map(|img| {
-                            let t = Texture2D::from_image(&img);
-                            t.set_filter(FilterMode::Linear);
-                            t
-                        })
-                    };
-                    load(s.png).map(|tex| Loaded { tex, fx: s.fx.iter().map(|f| load(f.png)).collect() })
+                    load_png(s.png).map(|tex| Loaded { tex, fx: s.fx.iter().map(|f| load_png(f.png)).collect() })
                 })
                 .collect()
         });
@@ -324,7 +324,7 @@ fn with_sheet<R>(kind: UnitKind, f: impl FnOnce(&SheetDef, &Texture2D, &[Option<
     })
 }
 
-fn frame_rect(clip: &ClipDef, f: f32) -> Rect {
+pub(crate) fn frame_rect(clip: &ClipDef, f: f32) -> Rect {
     let n = clip.frames.len().max(1);
     let i = (f.floor().max(0.0) as usize).min(n - 1);
     let [x, y, w, h] = clip.frames[i];
@@ -332,7 +332,7 @@ fn frame_rect(clip: &ClipDef, f: f32) -> Rect {
 }
 
 /// Draws one cell with its feet at `feet`. `height` is the drawn cell height.
-fn blit(sheet: &SheetDef, tex: &Texture2D, src: Rect, feet: Vec2, height: f32, flip: bool, color: Color) {
+pub(crate) fn blit(sheet: &SheetDef, tex: &Texture2D, src: Rect, feet: Vec2, height: f32, flip: bool, color: Color) {
     let s = height / sheet.cell[1];
     let ax = if flip { sheet.cell[0] - sheet.anchor[0] } else { sheet.anchor[0] };
     let x = feet.x - ax * s;
@@ -367,7 +367,7 @@ fn resolve<'a>(sheet: &'a SheetDef, pose: Pose) -> Option<(&'a ClipDef, f32, f32
 /// Draws the effect layer for this frame, sent toward the closest of 8
 /// directions. `flip` is the body's mirror, so the pivot follows the hand.
 #[allow(clippy::too_many_arguments)]
-fn draw_fx(sheet: &SheetDef, fx: &FxDef, tex: &Texture2D, frames: &[[u16; 4]], f: f32, feet: Vec2, height: f32, body_flip: bool, dir: Vec2, color: Color) {
+pub(crate) fn draw_fx(sheet: &SheetDef, fx: &FxDef, tex: &Texture2D, frames: &[[u16; 4]], f: f32, feet: Vec2, height: f32, body_flip: bool, dir: Vec2, color: Color) {
     let s = height / sheet.cell[1];
     let n = frames.len().max(1);
     let [x, y, w, h] = frames[(f.floor().max(0.0) as usize).min(n - 1)];

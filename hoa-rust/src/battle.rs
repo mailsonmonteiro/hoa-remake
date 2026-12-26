@@ -42,6 +42,14 @@ pub struct Unit {
     pub flash: f32,
     pub facing: Vec2,
     pub buffs: Vec<CardKind>,
+    /// The card it was summoned with: its runes and artifacts carry over to
+    /// the hero it evolves into.
+    pub card: Option<Card>,
+    /// Battle levels bought with Arcana, 0 to UPGRADE_MAX. They end with the unit.
+    pub level: u8,
+    /// A Hunter's critical multiplier and a Barbarian's stun, which levels raise.
+    pub crit_x: f32,
+    pub stun_s: f32,
 }
 
 impl Unit {
@@ -60,6 +68,67 @@ impl Unit {
     }
     pub fn is_worker(&self) -> bool {
         self.kind == UnitKind::Hero(CardKind::Cleric)
+    }
+    /// Damage per second against one monster, arrows and critical hits aside.
+    pub fn dps(&self) -> f32 {
+        self.dmg.max(0.0) / (self.delay + ATTACK_END_FRAME / 60.0)
+    }
+    /// REMAKE CHANGE 14: turns a base hero into its evolution, fully healed.
+    /// Runes, artifacts, weapon spells and battle levels all count for the new
+    /// class, and it never ends up with less health, damage, range or damage
+    /// per second than it had.
+    pub fn evolve(&mut self) -> bool {
+        let UnitKind::Hero(from) = self.kind else { return false };
+        let Some(to) = from.evolution() else { return false };
+        let old = self.clone();
+        let mut card = self.card.clone().unwrap_or(Card::new(from));
+        card.kind = to;
+        let s = card.hero_stats();
+        let count = |k: CardKind| old.buffs.iter().filter(|b| **b == k).count() as f32;
+        self.kind = UnitKind::Hero(to);
+        self.card = Some(card);
+        self.max_hp = s.hp + 100.0 * count(CardKind::Endurance);
+        self.dmg = s.dmg - count(CardKind::Curse);
+        self.range = s.range + 30.0 * count(CardKind::EagleEyes);
+        self.delay = s.delay;
+        for _ in 0..self.level {
+            self.gain_level();
+        }
+        self.max_hp = self.max_hp.max(old.max_hp);
+        self.dmg = self.dmg.max(old.dmg);
+        self.range = self.range.max(old.range);
+        self.regen = (s.regen + count(CardKind::Endurance)).max(old.regen);
+        if self.dps() < old.dps() {
+            self.delay = (self.dmg / old.dps() - ATTACK_END_FRAME / 60.0).max(0.0);
+        }
+        self.hp = self.max_hp;
+        self.hit_frame = s.hit_frame;
+        // It strikes at once, like a hero just summoned.
+        self.cooldown = 0.0;
+        self.anim = None;
+        self.hit_done = false;
+        true
+    }
+    /// Arcana for the next battle level, or None at the last one.
+    pub fn upgrade_price(&self) -> Option<i32> {
+        (self.level < UPGRADE_MAX).then(|| UPGRADE_PRICE * (self.level as i32 + 1))
+    }
+    /// One battle level: more health, a full heal, and the class's own gains.
+    pub fn level_up(&mut self) {
+        self.level += 1;
+        self.gain_level();
+        self.hp = self.max_hp;
+    }
+    fn gain_level(&mut self) {
+        self.max_hp *= UPGRADE_HP;
+        let UnitKind::Hero(k) = self.kind else { return };
+        if let Some(g) = level_gain(k) {
+            self.dmg = (self.dmg + g.dmg_add) * g.dmg_x;
+            self.range *= g.range_x;
+            self.delay *= g.delay_x;
+            self.stun_s += g.stun_add;
+            self.crit_x *= g.crit_x;
+        }
     }
 }
 
@@ -115,6 +184,14 @@ impl Enemy {
     }
     pub fn cursed(&self) -> bool {
         self.res_bonus < 0.0
+    }
+    /// Quarters of its health a Slime King has lost (for drawing only).
+    pub fn quarters_lost(&self) -> u8 {
+        self.quarters
+    }
+    /// Seconds to a Skull Lord's next heal (for drawing only).
+    pub fn skill_timer(&self) -> f32 {
+        self.skill_cd
     }
 }
 
@@ -197,6 +274,8 @@ pub struct Battle {
     pub hand: Vec<Card>,
     pub deck: Vec<Card>,
     pub draw_timer: f32,
+    /// Seconds until another card can be discarded.
+    pub discard_wait: f32,
     /// Number of waves picked for this stage (one per tier).
     pub wave_count: usize,
     /// Every spawner row of the picked waves, in order, tagged with its wave.
@@ -244,9 +323,7 @@ impl Battle {
                 c.dmg_bonus += mods.hero_dmg;
                 c.hp_bonus += mods.hero_hp;
                 c.range_bonus += mods.hero_range;
-                if c.kind.is_fighter() && mods.hero_delay != 1.0 {
-                    c.speed_bonus += c.hero_stats().delay * (1.0 - mods.hero_delay);
-                }
+                c.haste = mods.hero_delay;
             }
         }
         rng.shuffle(&mut deck[..]);
@@ -267,6 +344,7 @@ impl Battle {
             hand,
             deck,
             draw_timer: mods.draw_every,
+            discard_wait: 0.0,
             wave_count: plan.wave_count,
             rows,
             next_row: 0,
@@ -331,6 +409,10 @@ impl Battle {
             flash: 0.0,
             facing: vec2(0.0, 1.0),
             buffs: Vec::new(),
+            card: None,
+            level: 0,
+            crit_x: HUNTER_CRIT.1,
+            stun_s: BARBARIAN_STUN.2,
         });
         let field = self.grid.flow_field(pos);
         self.flows.push((id, field));
@@ -416,6 +498,21 @@ impl Battle {
         best
     }
 
+    /// The heroes in the field an evolution card fits.
+    pub fn evolvable(&self, card: CardKind) -> impl Iterator<Item = usize> + '_ {
+        let base = UnitKind::Hero(card.base_form());
+        self.units.iter().enumerate().filter(move |(_, u)| card.is_evolution() && u.kind == base).map(|(i, _)| i)
+    }
+
+    /// The one an evolution card would change at `pos`.
+    pub fn evolve_target(&self, card: CardKind, pos: Vec2) -> Option<usize> {
+        self.evolvable(card)
+            .map(|i| (i, self.units[i].pos.distance(pos)))
+            .filter(|(_, d)| *d < 26.0)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i)
+    }
+
     /// The monster Thunder would strike: one under the cursor, above y 500.
     pub fn thunder_target(&self, pos: Vec2) -> Option<usize> {
         if pos.y > SPELL_LIMIT_Y {
@@ -461,8 +558,27 @@ impl Battle {
                     None
                 };
                 self.add_unit(UnitKind::Hero(k), spot, card.hero_stats(), ring);
+                if let Some(u) = self.units.last_mut() {
+                    u.card = Some(card.clone());
+                }
                 self.hero_free = false;
                 self.fx(EffectKind::Summon, spot, 0.5);
+                self.hand.remove(idx);
+            }
+            k if k.is_evolution() => {
+                let Some(ui) = self.evolve_target(k, pos) else {
+                    let base = k.base_form();
+                    return Err(if self.evolvable(k).next().is_some() {
+                        format!("Play it on {} {}", if base == CardKind::Archer { "an" } else { "a" }, base.name())
+                    } else {
+                        format!("No {} in the field. The card stays in your hand.", base.name())
+                    });
+                };
+                self.units[ui].evolve();
+                let p = self.units[ui].pos;
+                self.fx(EffectKind::Summon, p, 0.5);
+                self.fx(EffectKind::Buff(k), p, 0.7);
+                self.fx(EffectKind::Text(k.name().into()), p + vec2(0.0, -24.0), 1.2);
                 self.hand.remove(idx);
             }
             CardKind::Thunder => {
@@ -525,6 +641,25 @@ impl Battle {
         Ok(())
     }
 
+    pub fn can_discard(&self) -> bool {
+        self.outcome.is_none() && self.discard_wait <= 0.0 && !self.deck.is_empty()
+    }
+
+    /// REMAKE CHANGE 15: the card goes under the deck and the top card takes
+    /// its place in the hand. The 10 s draw goes on as usual.
+    pub fn discard(&mut self, idx: usize) -> bool {
+        if idx >= self.hand.len() || !self.can_discard() {
+            return false;
+        }
+        // Draw first, so the same card can't come straight back. The deck is
+        // drawn from the end, so its bottom is the start.
+        let Some(new) = self.deck.pop() else { return false };
+        let old = std::mem::replace(&mut self.hand[idx], new);
+        self.deck.insert(0, old);
+        self.discard_wait = DISCARD_WAIT;
+        true
+    }
+
     /// The hero under `pos` (not the Summoner).
     pub fn hero_at(&self, pos: Vec2) -> Option<usize> {
         self.units
@@ -533,6 +668,34 @@ impl Battle {
             .filter(|(_, u)| !u.is_summoner() && u.pos.distance(pos) <= u.radius() + 6.0)
             .min_by(|a, b| a.1.pos.distance(pos).total_cmp(&b.1.pos.distance(pos)))
             .map(|(i, _)| i)
+    }
+
+    /// The unit under `pos`, the Summoner too (it can also be upgraded).
+    pub fn unit_at(&self, pos: Vec2) -> Option<usize> {
+        self.hero_at(pos).or_else(|| {
+            self.units.iter().position(|u| u.is_summoner() && u.pos.distance(pos) <= u.radius() + 6.0)
+        })
+    }
+
+    pub fn can_upgrade(&self, unit_idx: usize) -> bool {
+        self.outcome.is_none()
+            && self.units.get(unit_idx).and_then(|u| u.upgrade_price()).is_some_and(|p| self.arcana >= p)
+    }
+
+    /// REMAKE CHANGE 13: pay Arcana to raise a unit one level, for this battle.
+    pub fn upgrade(&mut self, unit_idx: usize) -> bool {
+        if !self.can_upgrade(unit_idx) {
+            return false;
+        }
+        let u = &mut self.units[unit_idx];
+        let price = u.upgrade_price().unwrap_or(0);
+        u.level_up();
+        let (pos, level) = (u.pos, u.level);
+        self.arcana -= price;
+        self.arcana_spent += price;
+        self.fx(EffectKind::Heal, pos, 0.7);
+        self.fx(EffectKind::Text(format!("Level {level}")), pos + vec2(0.0, -24.0), 1.0);
+        true
     }
 
     /// Sacrifice a hero (not the Summoner) for +50 Arcana.
@@ -556,6 +719,7 @@ impl Battle {
             return;
         }
         self.time += dt;
+        self.discard_wait = (self.discard_wait - dt).max(0.0);
 
         // Draw a card every 10 s. With a full hand the timer waits at 0.
         if self.draw_timer > 0.0 {
@@ -758,7 +922,7 @@ impl Battle {
                                 let from = u.pos + vec2(0.0, -10.0);
                                 let dir = (e.pos - from).normalize_or_zero();
                                 for i in 0..2 {
-                                    let crit = if rng.chance(HUNTER_CRIT.0) { HUNTER_CRIT.1 } else { 1.0 };
+                                    let crit = if rng.chance(HUNTER_CRIT.0) { u.crit_x } else { 1.0 };
                                     projectiles.push(Projectile {
                                         kind: ProjKind::Arrow,
                                         pos: from - dir * (i as f32 * 30.0),
@@ -807,7 +971,7 @@ impl Battle {
                     }
                     if stomp {
                         for e in enemies.iter_mut().filter(|e| in_range(u.pos, e.pos, BARBARIAN_STUN.1)) {
-                            let t = BARBARIAN_STUN.2 * if e.kind.is_boss() { BOSS_STUN } else { 1.0 };
+                            let t = u.stun_s * if e.kind.is_boss() { BOSS_STUN } else { 1.0 };
                             e.stun = e.stun.max(t);
                         }
                         effects.push(Effect { kind: EffectKind::Stomp, pos: u.pos, t: 0.0, dur: 0.5 });

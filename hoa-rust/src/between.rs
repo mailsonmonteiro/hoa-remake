@@ -267,8 +267,11 @@ fn prize(run: &mut Run, mouse: Vec2, click: bool) -> Say {
 
 /// The picture on a card, without the card.
 fn draw_card_icon(k: CardKind, c: Vec2, s: f32) {
-    if k.is_hero() {
+    if k.is_hero() || k.is_evolution() {
         draw_hero_icon(crate::battle::UnitKind::Hero(k), c, s, vec2(0.0, 1.0), 0.0);
+        if k.is_evolution() {
+            star(c + vec2(-s * 1.3, -s * 0.8), 8.0);
+        }
     } else {
         draw_spell(k, c, s * 1.2);
     }
@@ -390,7 +393,7 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
     let mut picking = false;
     let mut header = format!("Your deck ({} cards)", run.deck.len());
     match v.npc {
-        Npc::Trainer | Npc::Mage | Npc::Dealer => {
+        Npc::Trainer | Npc::Mage | Npc::Dealer | Npc::Centaur => {
             let n = v.wares.len().max(1) as f32;
             let w = ((534.0 - (n - 1.0) * 10.0) / n).min(168.0);
             if v.wares.is_empty() {
@@ -416,31 +419,15 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
                 }
                 price_tag(r, ware.price(), afford);
             }
+            if v.npc == Npc::Centaur {
+                text_c("Lasts for the stage. The card is back in your deck for the next one.", 519.0, 292.0, 16.0, SOFT);
+            }
         }
-        Npc::Centaur | Npc::OldLady => {
-            let price = if v.npc == Npc::Centaur { EVOLVE_PRICE } else { run.remove_price() };
+        Npc::OldLady => {
+            let price = run.remove_price();
             let afford = run.crystals >= price;
             picking = afford;
             panel(Rect::new(252.0, 66.0, 534.0, 180.0));
-            if v.npc == Npc::Centaur {
-                text("Pick a hero in your deck to evolve it", 268.0, 94.0, 20.0, INK);
-                for (i, (from, to, what)) in [
-                    (CardKind::Archer, CardKind::Hunter, "long range, two arrows"),
-                    (CardKind::Warrior, CardKind::Barbarian, "heavy blows that stun"),
-                    (CardKind::Mage, CardKind::FireMage, "far reaching fire that splashes"),
-                ]
-                .iter()
-                .enumerate()
-                {
-                    let y = 124.0 + i as f32 * 30.0;
-                    draw_hero_icon(crate::battle::UnitKind::Hero(*from), vec2(284.0, y - 5.0), 11.0, vec2(0.0, 1.0), 0.0);
-                    draw_triangle(vec2(304.0, y - 11.0), vec2(304.0, y + 1.0), vec2(314.0, y - 5.0), WOOD);
-                    draw_hero_icon(crate::battle::UnitKind::Hero(*to), vec2(334.0, y - 5.0), 12.0, vec2(0.0, 1.0), 0.0);
-                    text(&format!("{}: {what}", to.name()), 356.0, y, 17.0, WOOD);
-                }
-                text("It keeps its runes and its cost.", 268.0, 212.0, 16.0, WOOD);
-                header = if afford { "Pick a hero to evolve".into() } else { "You need more crystals to evolve a hero".into() };
-            } else {
                 text("Pick a spell to leave behind", 268.0, 94.0, 20.0, INK);
                 text_wrap(
                     "It leaves your deck for the rest of the run, so your better cards come up sooner. The price rises each time.",
@@ -452,7 +439,6 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
                     true,
                 );
                 header = if afford { "Pick a spell to remove".into() } else { "You need more crystals to remove a spell".into() };
-            }
             gem(vec2(278.0, 230.0), 9.0, Color::new(0.6, 0.9, 1.0, 1.0));
             text(&format!("{price} crystals each"), 294.0, 236.0, 18.0, if afford { INK } else { Color::new(0.75, 0.2, 0.15, 1.0) });
         }
@@ -479,17 +465,12 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
         mouse,
         click,
         338.0,
-        &|d| {
-            let k = run.deck[d].kind;
-            if npc == Npc::Centaur { k.evolution().is_some() } else { !k.is_hero() }
-        },
+        &|d| run.deck[d].kind.is_spell(),
         picking,
     );
     if let Some(d) = hit {
         let name = run.deck[d].kind.name();
-        if npc == Npc::Centaur && run.evolve(d) {
-            say = Some(format!("Your {name} is now a {}", run.deck[d].kind.name()));
-        } else if npc == Npc::OldLady && run.remove_spell(d) {
+        if npc == Npc::OldLady && run.remove_spell(d) {
             say = Some(format!("{name} leaves your deck"));
         }
     }

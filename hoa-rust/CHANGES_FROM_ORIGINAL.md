@@ -139,7 +139,7 @@ This file only covers the remake's changes.
   from 150 to 200 crystals, the Skull Lord from 1800 to 2200 HP and the
   Elder Beholder from 4000 to 5000.
   - Trainer: Archer, Warrior and Mage (120), Cleric (80).
-  - Chiron the centaur: evolves an Archer into a Hunter, a Warrior into a
+  - Chiron the centaur (changed again in change 14): evolves an Archer into a Hunter, a Warrior into a
     Barbarian, a Mage into a Fire Mage (200). These are the original's three
     unused heroes with their original damage, speed and range. The card
     keeps its cost and runes. He is never missing from more than 2 stops in
@@ -181,7 +181,57 @@ This file only covers the remake's changes.
   maiden's Wellspring only helps the Summoner. Deep Wells and King's Crown
   still give it more to draw.
 
-Changes 5 to 10: the numbers the designer didn't set are starting values, marked
+### 13. Battle levels are back (2026-12-25)
+- Original: click a hero and pay 30, then 60, then 90 Arcana for up to 3
+  levels. It's all written in the 2023 file, but its button is switched off.
+- Remake (the designer's ask): the button works again, with the original's
+  numbers. Each level gives +20% max health, a full heal and the class's own
+  gains (per level): Archer +1 damage, range x1.25, wait x0.9325. Warrior +2
+  damage, wait x0.865. Mage +2 damage, range x1.0675, wait x0.9325. Hunter
+  damage x1.0675, range x1.135, wait x0.9325, critical x1.1. Barbarian damage
+  x1.135, wait x0.865, stun +0.5 s. Fire Mage damage x1.135, range x1.0675,
+  wait x0.9325.
+- Clicking a hero shows Upgrade and Sacrifice side by side; key U upgrades.
+  Pointing at Upgrade tells what the level gives. Blue stars under the health
+  bar show the level (a gold star over the head still means evolved).
+- Chosen by the remake: the Cleric and the Summoner gain health only, as in
+  the original, but stop at 3 levels like the rest (START; the original had
+  no limit). A sacrifice pays the same at any level.
+- Levels last until the hero falls or the stage ends.
+- Code: `level_gain` in src/data.rs, `upgrade` in src/battle.rs. Test:
+  `battle_levels_use_the_originals_prices_and_gains`.
+
+### 14. Evolution is a card you play on a hero (2026-12-25)
+- Before (change 8): Chiron evolved a card in the deck for good, for 200.
+- Remake (the designer's choice): Chiron sells Hunter, Barbarian and Fire Mage
+  cards, one of each per visit, for 120 crystals (START). The card is drawn in
+  battle and played on an Archer, Warrior or Mage in the field for 10 Arcana
+  (START), which turns into the new class until the stage ends. The card is
+  back in the deck for the next stage.
+- The hero keeps its runes, artifacts, weapon spells and battle levels,
+  counted with the new class's gains. Its health, damage, range and damage
+  per second never end up lower than they were. It heals fully and strikes at
+  once.
+- While the card is picked, every hero it fits glows gold. With none in the
+  field the card stays in the hand. It's never in the opening hand (change 1).
+- The Arcana cost decides the difficulty: with levels and discards in use,
+  the test bot wins 41% of runs at 10, about 23% at 20 and 6% at 50. It won
+  45% before this change.
+- Code: `evolve` in src/battle.rs. Tests: `an_evolution_card_turns_a_matching_hero`,
+  `evolving_never_makes_a_hero_weaker`.
+
+### 15. Discard a card to draw another (2026-12-25)
+- Original: no discarding.
+- Remake (the designer's ask): pick a card and press the Discard button above
+  it (or key D). It goes under the deck and the top card takes its place at
+  once. Free, with 5 seconds of game time between uses (START); the button
+  counts them down. The draw every 10 seconds doesn't change.
+- Not with an empty deck, where the same card would come straight back.
+- A Thunder comes back with the uses it had left.
+- Code: `discard` in src/battle.rs. Test:
+  `a_discard_goes_under_the_deck_and_draws_the_top_card`.
+
+Changes 5 to 15: the numbers the designer didn't set are starting values, marked
 START in hoa-source/hoa_balance.yaml under `progression`. Characters, bosses
 and artifacts are drawn in code, and evolved heroes borrow the base hero's
 animation with a tint and a star. Code: src/progression.rs, src/run.rs,
@@ -195,6 +245,6 @@ These came before this log started and are listed so nothing is hidden.
 - Demon resistance: the file says 10, which would make damage negative, so
   the remake reads it as 10%.
 - Curse: the -0.5 resistance is applied after the hit lands.
-- The in-stage upgrade button is left out (unclear whether the original
-  build shows it).
+- The in-stage upgrade button was left out at first; change 13 brought it
+  back. In the 2023 file both it and the sacrifice button are switched off.
 - Placeholder art drawn from shapes; no audio yet.

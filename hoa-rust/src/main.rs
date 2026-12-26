@@ -15,6 +15,8 @@ mod sprites;
 #[cfg(all(feature = "shots", not(target_arch = "wasm32")))]
 mod shots;
 mod hero_sheets;
+mod monster_sheets;
+mod monsters;
 mod waves_table;
 #[cfg(test)]
 mod sim_tests;
@@ -94,8 +96,43 @@ fn hand_rect(i: usize, selected: bool) -> Rect {
     Rect::new(HAND_X + i as f32 * (CARD_W + CARD_GAP), HAND_Y - if selected { 14.0 } else { 0.0 }, CARD_W, CARD_H)
 }
 
-fn sacrifice_rect(pos: Vec2) -> Rect {
-    Rect::new(pos.x - 52.0, pos.y - 50.0, 104.0, 22.0)
+/// The discard button, just above the card you picked.
+fn discard_rect(i: usize) -> Rect {
+    let c = hand_rect(i, true);
+    Rect::new(c.x, c.y - 25.0, c.w, 21.0)
+}
+
+/// The buttons over a clicked unit: upgrade on the left, sacrifice on the
+/// right. The Summoner can't be sacrificed, so it only has the first.
+fn unit_buttons(pos: Vec2, summoner: bool) -> (Rect, Option<Rect>) {
+    let (w, h, gap) = (108.0, 22.0, 4.0);
+    let full = if summoner { w } else { w * 2.0 + gap };
+    let x = (pos.x - full / 2.0).clamp(4.0, FIELD_W - full - 4.0);
+    // Below the unit when there's no room above it.
+    let y = if pos.y - 54.0 < 54.0 { pos.y + 28.0 } else { pos.y - 54.0 };
+    (Rect::new(x, y, w, h), (!summoner).then(|| Rect::new(x + w + gap, y, w, h)))
+}
+
+/// What the next level gives, in the words of the button's tip.
+fn upgrade_tip(u: &battle::Unit) -> String {
+    let mut next = u.clone();
+    next.level_up();
+    let mut s = format!("Full heal, health {:.0} to {:.0}", u.max_hp, next.max_hp);
+    if next.dmg != u.dmg {
+        s += &format!(", damage {} to {}", fmt_num(u.dmg), fmt_num(next.dmg));
+    }
+    if next.range != u.range {
+        s += &format!(", range {:.0} to {:.0}", u.range, next.range);
+    }
+    if next.delay != u.delay {
+        s += &format!(", wait {:.2} to {:.2} s", u.delay, next.delay);
+    }
+    match u.kind {
+        UnitKind::Hero(CardKind::Barbarian) => s += &format!(", stun {} to {} s", fmt_num(u.stun_s), fmt_num(next.stun_s)),
+        UnitKind::Hero(CardKind::Hunter) => s += &format!(", critical x{:.2} to x{:.2}", u.crit_x, next.crit_x),
+        _ => {}
+    }
+    s
 }
 
 const BLIT_VERTEX: &str = r#"#version 100
@@ -223,13 +260,14 @@ fn title_screen(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: bool)
         "Click a card, then click the field to summon a hero or cast a spell.",
         "Clerics must stand on an empty Arcana well (the glowing circles).",
         "Monsters come from 6 spots around the map and go for the nearest unit.",
-        "Click a hero to sacrifice it for +50 Arcana (or right-click it).",
+        "Click a hero to upgrade it with Arcana (or press U), or to sacrifice it for +50 (or right-click).",
         "Unspent Arcana turns into crystals, with 20% more for battle fervor. Wells pay no extra.",
         "Clear 9 stages, with a boss at 3, 6 and 9. Score: every crystal you collect.",
+        "Pick a card and press Discard (or D) to put it under your deck and draw another.",
         "Keys: 1-7 cards, Esc cancel, Space pause, F/S speed 20x, N start, M map motion.",
     ];
     for (i, l) in lines.iter().enumerate() {
-        text_c(l, 400.0, 262.0 + i as f32 * 25.0, 19.0, Color::new(0.95, 0.93, 0.85, 1.0));
+        text_c(l, 400.0, 256.0 + i as f32 * 23.0, 18.0, Color::new(0.95, 0.93, 0.85, 1.0));
     }
     // A few heroes for decoration.
     for (i, k) in [UnitKind::Hero(CardKind::Archer), UnitKind::Hero(CardKind::Warrior), UnitKind::Summoner,
@@ -368,7 +406,11 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
                 let drawing = u.ring.map(|r| b.rings[r].arcana > 0).unwrap_or(false);
                 draw_unit(u, app.selected_hero == Some(u.id), target, drawing, app.time);
             }
-            1 => draw_enemy(&b.enemies[i]),
+            1 => {
+                let e = &b.enemies[i];
+                let target = e.target.and_then(|id| b.units.iter().find(|u| u.id == id)).map(|u| u.pos);
+                draw_enemy(e, target, b.mods.monster_speed);
+            }
             _ => ambient::draw_prop(i),
         }
     }
@@ -482,6 +524,24 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
                     }
                 }
             }
+        } else if card.kind.is_evolution() {
+            // Every hero it fits glows; the one under the pointer shows the
+            // reach it would have.
+            let on = b.evolve_target(card.kind, mouse);
+            for ui in b.evolvable(card.kind) {
+                let u = &b.units[ui];
+                let r = u.radius() + 9.0 + (app.time * 5.0).sin() * 2.0;
+                draw_ellipse(u.pos.x, u.pos.y, r, r * PERSPECTIVE, 0.0, Color::new(1.0, 0.8, 0.25, if on == Some(ui) { 0.45 } else { 0.2 }));
+                draw_ellipse_lines(u.pos.x, u.pos.y, r, r * PERSPECTIVE, 0.0, if on == Some(ui) { 4.0 } else { 2.5 }, GILT);
+            }
+            match on {
+                Some(ui) => {
+                    let mut next = b.units[ui].clone();
+                    next.evolve();
+                    draw_range(next.pos, next.range, 0.08, 0.6);
+                }
+                None => draw_circle_lines(mouse.x, mouse.y, 10.0, 2.0, GILT),
+            }
         } else if card.kind == CardKind::Thunder {
             // Thunder strikes a monster: 100 px around the one under the cursor.
             match b.thunder_target(mouse) {
@@ -501,15 +561,56 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
         }
     }
 
-    // ---- selected hero's sacrifice button
+    // ---- the picked card's discard button
+    let mut discard_clicked = false;
+    if let Some(i) = app.selected_card {
+        let r = discard_rect(i);
+        let label = if b.deck.is_empty() {
+            "Deck empty".to_string()
+        } else if b.discard_wait > 0.0 {
+            format!("Wait {:.0}s", b.discard_wait.ceil())
+        } else {
+            "Discard (D)".to_string()
+        };
+        discard_clicked = click && r.contains(mouse);
+        if button(r, &label, mouse, click, b.can_discard()) || is_key_pressed(KeyCode::D) {
+            let name = b.hand[i].kind.name();
+            if b.discard(i) {
+                app.toast = Some((format!("{name} goes under the deck. You draw {}.", b.hand[i].kind.name()), 2.0));
+                app.selected_card = None;
+            }
+        }
+    }
+
+    // ---- selected unit's upgrade and sacrifice buttons
     let mut sac_clicked = false;
     if let Some(id) = app.selected_hero {
         if let Some(idx) = b.units.iter().position(|u| u.id == id) {
-            let r = sacrifice_rect(b.units[idx].pos);
-            if button(r, &format!("Sacrifice +{}", b.mods.sacrifice), mouse, click, b.outcome.is_none()) {
-                b.sacrifice(idx);
-                app.selected_hero = None;
-                sac_clicked = true;
+            let (up, sac) = unit_buttons(b.units[idx].pos, b.units[idx].is_summoner());
+            let price = b.units[idx].upgrade_price();
+            let label = price.map(|p| format!("Upgrade {p}")).unwrap_or("Top level".into());
+            let pressed = button(up, &label, mouse, click, b.can_upgrade(idx));
+            if up.contains(mouse) && price.is_some() {
+                let tip = upgrade_tip(&b.units[idx]);
+                let w = measure_text(&tip, None, 16, 1.0).width + 16.0;
+                let x = (up.x + up.w / 2.0 - w / 2.0).clamp(4.0, FIELD_W - w - 4.0);
+                draw_rectangle(x, up.y - 26.0, w, 22.0, Color::new(0.1, 0.07, 0.05, 0.85));
+                text(&tip, x + 8.0, up.y - 10.0, 16.0, PARCHMENT);
+            }
+            // A click on a button never reaches the field behind it.
+            sac_clicked = click && (up.contains(mouse) || sac.is_some_and(|r| r.contains(mouse)));
+            if pressed || is_key_pressed(KeyCode::U) {
+                if !b.upgrade(idx) && price.is_some() {
+                    app.toast = Some(("Not enough Arcana".into(), 2.0));
+                }
+            } else if sac_clicked && b.outcome.is_none() && price.is_some_and(|p| b.arcana < p) && up.contains(mouse) {
+                app.toast = Some(("Not enough Arcana".into(), 2.0));
+            }
+            if let Some(r) = sac {
+                if button(r, &format!("Sacrifice +{}", b.mods.sacrifice), mouse, click, b.outcome.is_none()) {
+                    b.sacrifice(idx);
+                    app.selected_hero = None;
+                }
             }
         } else {
             app.selected_hero = None;
@@ -517,7 +618,7 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
     }
 
     // ---- clicks
-    if b.outcome.is_none() && !sac_clicked {
+    if b.outcome.is_none() && !sac_clicked && !discard_clicked {
         if click {
             if let Some(i) = hovered_card {
                 app.selected_card = if app.selected_card == Some(i) { None } else { Some(i) };
@@ -535,7 +636,7 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
                         }
                         Err(e) => app.toast = Some((e, 2.0)),
                     }
-                } else if let Some(hi) = b.hero_at(mouse) {
+                } else if let Some(hi) = b.unit_at(mouse) {
                     let id = b.units[hi].id;
                     app.selected_hero = if app.selected_hero == Some(id) { None } else { Some(id) };
                 } else {

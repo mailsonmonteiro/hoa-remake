@@ -349,7 +349,7 @@ impl Run {
         if !self.deck.iter().any(|c| c.kind.evolution().is_some()) {
             npcs.retain(|n| *n != Npc::Centaur);
         }
-        if !self.deck.iter().any(|c| !c.kind.is_hero()) {
+        if !self.deck.iter().any(|c| c.kind.is_spell()) {
             npcs.retain(|n| *n != Npc::OldLady);
         }
         let n = 2 + self.rng.below(2);
@@ -483,7 +483,8 @@ impl Run {
                     })
                     .collect();
             }
-            Npc::Centaur | Npc::OldLady | Npc::Maiden => {}
+            Npc::Centaur => visit.wares = CENTAUR_CARDS.iter().map(|&k| Some(Ware::Card(k))).collect(),
+            Npc::OldLady | Npc::Maiden => {}
         }
         visit
     }
@@ -526,17 +527,6 @@ impl Run {
         self.visit().map(|v| v.npc == npc).unwrap_or(false)
     }
 
-    /// The centaur: the card keeps its runes and its cost.
-    pub fn evolve(&mut self, d: usize) -> bool {
-        if !self.visiting(Npc::Centaur) || self.crystals < EVOLVE_PRICE || d >= self.deck.len() {
-            return false;
-        }
-        let Some(k) = self.deck[d].kind.evolution() else { return false };
-        self.crystals -= EVOLVE_PRICE;
-        self.deck[d].kind = k;
-        true
-    }
-
     pub fn remove_price(&self) -> i32 {
         REMOVE_PRICE + REMOVE_STEP * self.removals
     }
@@ -544,7 +534,7 @@ impl Run {
     /// The old lady: takes a spell out of the deck for the rest of the run.
     pub fn remove_spell(&mut self, d: usize) -> bool {
         let price = self.remove_price();
-        if !self.visiting(Npc::OldLady) || self.crystals < price || d >= self.deck.len() || self.deck[d].kind.is_hero() {
+        if !self.visiting(Npc::OldLady) || self.crystals < price || d >= self.deck.len() || !self.deck[d].kind.is_spell() {
             return false;
         }
         self.crystals -= price;

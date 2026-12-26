@@ -44,7 +44,19 @@ check("battle fervor (change log)", next(c for c in d["remake_changes"]["design"
 check("cleric draw", d["timings"]["ring_draw"]["cleric_amount"], const("CLERIC_DRAW"))
 check("cleric draw (change log)", next(c for c in d["remake_changes"]["design"] if c["id"] == 12)["cleric_draw"], const("CLERIC_DRAW"))
 
-# ---- progression (changes 5 to 10)
+up = d["combat"]["in_stage_upgrade_button"]["remake"]
+check("level price", up["first_price"], const("UPGRADE_PRICE"))
+check("level price step", up["price_step"], const("UPGRADE_PRICE"))
+check("top level", up["max_level"], const("UPGRADE_MAX"))
+check("level health", up["hp_x"], const("UPGRADE_HP"))
+for c, g in up["gains_per_level"].items():
+    m = re.search(rf"CardKind::{c} => g\(([^)]*)\)", rs)
+    got = [float(x) for x in m.group(1).split(",")] if m else []
+    if got != [float(x) for x in g.values()]:
+        bad.append(f"{c} level gains: yaml {list(g.values())} vs build {got}")
+check("discard wait", rules["discard_remake"]["wait_s"], const("DISCARD_WAIT"))
+
+# ---- progression (changes 5 to 10, 14)
 p = d["progression"]
 fl = lambda x: f"{float(x)}"
 for b in p["bosses"]:
@@ -110,6 +122,7 @@ for who in ("trainer", "mage"):
         if c != "shows":
             check(f"{who} {c}", v, prices.get(c.replace(" ", "")))
 check("evolve price", ch["centaur"]["price"], const("EVOLVE_PRICE"))
+check("evolve Arcana", ch["centaur"]["play_cost_arcana"], const("EVOLVE_ARCANA"))
 for e in ch["centaur"]["evolutions"]:
     m = re.search(rf"CardKind::{e['code']} => HeroStats {{ hp: ([0-9.]+), dmg: ([0-9.]+), delay: ([0-9.]+), range: ([0-9.]+), regen: ([0-9.]+)", rs)
     for i, f in enumerate(["hp", "damage", "delay_s", "range", "regen"]):
