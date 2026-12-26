@@ -1,0 +1,60 @@
+{
+  "fps": 20,
+  "monsters": {
+    "elder_beholder": {
+      "file": "elder_beholder.png",
+      "cell": [
+        192,
+        192
+      ],
+      "columns": 8,
+      "rows": 12,
+      "frames": 90,
+      "feet_anchor": [
+        96.3,
+        170.2
+      ],
+      "body_height": 94.0,
+      "body_height_with_horns": 125.9,
+      "eye_point": [
+        107.3,
+        113.2
+      ],
+      "faces": "right",
+      "frame_index_base": 0,
+      "art_extent_in_cell": [
+        24,
+        35,
+        162,
+        179
+      ],
+      "source": "every 3rd frame of 700x700 renders at 60 fps; cell = 343 px square at (128,269) of the frame",
+      "clips": {
+        "walk": {
+          "start": 0,
+          "count": 40
+        },
+        "attack": {
+          "start": 40,
+          "count": 26,
+          "hits": [
+            12
+          ]
+        },
+        "idle": {
+          "start": 66,
+          "count": 24
+        }
+      },
+      "float_gap": 14.0,
+      "notes": "body_height is the float gap plus the round ball, without the eyestalks (the ball alone is about 80); body_height_with_horns adds the eyestalks; eye_point is the pupil at rest; eye is the pupil centre on the attack's hit frame",
+      "eye": [
+        107.3,
+        114.2
+      ],
+      "eye_frame": 52,
+      "ball_height": 80.0,
+      "ball_top_y": 76.2
+    }
+  }
+}

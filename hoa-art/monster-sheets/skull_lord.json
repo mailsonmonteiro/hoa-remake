@@ -1,0 +1,69 @@
+{
+  "fps": 20,
+  "monsters": {
+    "skull_lord": {
+      "file": "skull_lord.png",
+      "cell": [
+        192,
+        192
+      ],
+      "columns": 8,
+      "rows": 12,
+      "frames": 90,
+      "feet_anchor": [
+        96.0,
+        163.8
+      ],
+      "body_height": 84.0,
+      "body_height_with_horns": 93.4,
+      "eye_point": [
+        103.9,
+        118.6
+      ],
+      "faces": "right",
+      "frame_index_base": 0,
+      "art_extent_in_cell": [
+        43,
+        13,
+        178,
+        190
+      ],
+      "source": "every 3rd frame of 700x700 renders at 60 fps; cell = 436 px square at (82,201) of the frame",
+      "clips": {
+        "walk": {
+          "start": 0,
+          "count": 20
+        },
+        "attack": {
+          "start": 20,
+          "count": 26,
+          "hits": [
+            10
+          ]
+        },
+        "idle": {
+          "start": 46,
+          "count": 24
+        },
+        "skill": {
+          "start": 70,
+          "count": 20,
+          "hits": [
+            9
+          ]
+        }
+      },
+      "fx": {
+        "file": "skull_lord_fx.png",
+        "frames": 26,
+        "matches": "attack",
+        "pivot": [
+          96,
+          122
+        ],
+        "what": "green swing trail and impact star only, drawn swinging right"
+      },
+      "notes": "body_height leaves out the hood tip and the staff; the attack clip in the main sheet has no trail or star (they are in the fx sheet)"
+    }
+  }
+}
