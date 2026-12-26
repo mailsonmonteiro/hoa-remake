@@ -1,0 +1,1436 @@
+{
+ "_about": "The designer's own card, menu and interface art from the 2023 project, exported as PNG for an 800x640 game. Cards are scaled to at most 360 px tall (about 3x their size in play); other pieces keep their drawn size. Spell cards whose picture is a stock icon are left out.",
+ "files": [
+  {
+   "name": "card_archer.png",
+   "size": [
+    240,
+    360
+   ],
+   "what": "finished 2023 hero card: archer",
+   "transparent": true
+  },
+  {
+   "name": "card_mage.png",
+   "size": [
+    240,
+    360
+   ],
+   "what": "finished 2023 hero card: mage",
+   "transparent": true
+  },
+  {
+   "name": "card_priest.png",
+   "size": [
+    240,
+    360
+   ],
+   "what": "finished 2023 hero card: priest",
+   "transparent": true
+  },
+  {
+   "name": "card_warrior.png",
+   "size": [
+    240,
+    360
+   ],
+   "what": "finished 2023 hero card: warrior",
+   "transparent": true
+  },
+  {
+   "name": "card_v2_archer.png",
+   "size": [
+    98,
+    134
+   ],
+   "what": "older (V2) hero card: Archer",
+   "transparent": true
+  },
+  {
+   "name": "card_v2_barbaro.png",
+   "size": [
+    98,
+    134
+   ],
+   "what": "older (V2) hero card: Barbaro",
+   "transparent": true
+  },
+  {
+   "name": "frame_blank_card_hunter.png",
+   "size": [
+    252,
+    360
+   ],
+   "what": "card frame or glow: Blank Card - Hunter",
+   "transparent": true
+  },
+  {
+   "name": "frame_blank_card.png",
+   "size": [
+    252,
+    360
+   ],
+   "what": "card frame or glow: Blank card",
+   "transparent": true
+  },
+  {
+   "name": "frame_card_glow.png",
+   "size": [
+    293,
+    360
+   ],
+   "what": "card frame or glow: Card glow",
+   "transparent": true
+  },
+  {
+   "name": "card_v2_caador.png",
+   "size": [
+    98,
+    134
+   ],
+   "what": "older (V2) hero card: Ca\u2021ador",
+   "transparent": true
+  },
+  {
+   "name": "card_v2_cleric.png",
+   "size": [
+    98,
+    134
+   ],
+   "what": "older (V2) hero card: Cleric",
+   "transparent": true
+  },
+  {
+   "name": "card_v2_fire_mage.png",
+   "size": [
+    98,
+    134
+   ],
+   "what": "older (V2) hero card: Fire Mage",
+   "transparent": true
+  },
+  {
+   "name": "card_v2_fireball.png",
+   "size": [
+    269,
+    360
+   ],
+   "what": "older spell card: FireBall",
+   "transparent": true
+  },
+  {
+   "name": "card_v2_ice.png",
+   "size": [
+    154,
+    162
+   ],
+   "what": "older spell card: Ice",
+   "transparent": true
+  },
+  {
+   "name": "card_v2_thunder.png",
+   "size": [
+    99,
+    133
+   ],
+   "what": "older spell card: Thunder",
+   "transparent": true
+  },
+  {
+   "name": "card_v2_warrior.png",
+   "size": [
+    98,
+    134
+   ],
+   "what": "older (V2) hero card: Warrior",
+   "transparent": true
+  },
+  {
+   "name": "card_v2_wizard.png",
+   "size": [
+    98,
+    134
+   ],
+   "what": "older (V2) hero card: Wizard",
+   "transparent": true
+  },
+  {
+   "name": "card_weapon_arcane_scepter.png",
+   "size": [
+    279,
+    360
+   ],
+   "what": "weapon card: Arcane scepter",
+   "transparent": true
+  },
+  {
+   "name": "card_weapon_balista.png",
+   "size": [
+    279,
+    360
+   ],
+   "what": "weapon card: Balista",
+   "transparent": true
+  },
+  {
+   "name": "card_weapon_elven_bow.png",
+   "size": [
+    279,
+    360
+   ],
+   "what": "weapon card: Elven bow",
+   "transparent": true
+  },
+  {
+   "name": "card_weapon_fire_rod.png",
+   "size": [
+    279,
+    360
+   ],
+   "what": "weapon card: Fire rod",
+   "transparent": true
+  },
+  {
+   "name": "card_weapon_golden_hammer.png",
+   "size": [
+    279,
+    360
+   ],
+   "what": "weapon card: Golden hammer",
+   "transparent": true
+  },
+  {
+   "name": "card_weapon_long_sword.png",
+   "size": [
+    279,
+    360
+   ],
+   "what": "weapon card: Long sword",
+   "transparent": true
+  },
+  {
+   "name": "btn_1x.png",
+   "size": [
+    46,
+    46
+   ],
+   "what": "in-game button: 1x",
+   "transparent": true
+  },
+  {
+   "name": "btn_1x_on.png",
+   "size": [
+    28,
+    29
+   ],
+   "what": "in-game button: 1x_on",
+   "transparent": true
+  },
+  {
+   "name": "btn_2x.png",
+   "size": [
+    46,
+    46
+   ],
+   "what": "in-game button: 2x",
+   "transparent": true
+  },
+  {
+   "name": "btn_2x_on.png",
+   "size": [
+    28,
+    29
+   ],
+   "what": "in-game button: 2x_on",
+   "transparent": true
+  },
+  {
+   "name": "btn_3x.png",
+   "size": [
+    28,
+    29
+   ],
+   "what": "in-game button: 3x",
+   "transparent": true
+  },
+  {
+   "name": "btn_3x_on.png",
+   "size": [
+    28,
+    29
+   ],
+   "what": "in-game button: 3x_on",
+   "transparent": true
+  },
+  {
+   "name": "btn_frist_wave.png",
+   "size": [
+    177,
+    142
+   ],
+   "what": "in-game button: Frist Wave",
+   "transparent": true
+  },
+  {
+   "name": "btn_nextwave_over.png",
+   "size": [
+    64,
+    56
+   ],
+   "what": "in-game button: NextWave Over",
+   "transparent": true
+  },
+  {
+   "name": "btn_nextwave_off.png",
+   "size": [
+    57,
+    57
+   ],
+   "what": "in-game button: NextWave off",
+   "transparent": true
+  },
+  {
+   "name": "btn_nextwave_on.png",
+   "size": [
+    55,
+    56
+   ],
+   "what": "in-game button: NextWave on",
+   "transparent": true
+  },
+  {
+   "name": "btn_nextwave.png",
+   "size": [
+    56,
+    56
+   ],
+   "what": "in-game button: NextWave",
+   "transparent": true
+  },
+  {
+   "name": "btn_resume_on.png",
+   "size": [
+    83,
+    83
+   ],
+   "what": "in-game button: Resume on",
+   "transparent": true
+  },
+  {
+   "name": "btn_resume.png",
+   "size": [
+    59,
+    60
+   ],
+   "what": "in-game button: Resume",
+   "transparent": true
+  },
+  {
+   "name": "btn_upgade2.png",
+   "size": [
+    104,
+    84
+   ],
+   "what": "in-game button: Upgade2",
+   "transparent": true
+  },
+  {
+   "name": "btn_upgrade1.png",
+   "size": [
+    104,
+    84
+   ],
+   "what": "in-game button: Upgrade1",
+   "transparent": true
+  },
+  {
+   "name": "btn_upgrade3.png",
+   "size": [
+    104,
+    84
+   ],
+   "what": "in-game button: Upgrade3",
+   "transparent": true
+  },
+  {
+   "name": "btn_upgrade4.png",
+   "size": [
+    104,
+    84
+   ],
+   "what": "in-game button: Upgrade4",
+   "transparent": true
+  },
+  {
+   "name": "btn_upgrade5.png",
+   "size": [
+    104,
+    84
+   ],
+   "what": "in-game button: Upgrade5",
+   "transparent": true
+  },
+  {
+   "name": "btn_upgrade6.png",
+   "size": [
+    104,
+    84
+   ],
+   "what": "in-game button: Upgrade6",
+   "transparent": true
+  },
+  {
+   "name": "btn_upgrade7.png",
+   "size": [
+    104,
+    84
+   ],
+   "what": "in-game button: Upgrade7",
+   "transparent": true
+  },
+  {
+   "name": "btn_baixo_off.png",
+   "size": [
+    55,
+    55
+   ],
+   "what": "in-game button: baixo off",
+   "transparent": true
+  },
+  {
+   "name": "btn_baixo_on.png",
+   "size": [
+    77,
+    44
+   ],
+   "what": "in-game button: baixo on",
+   "transparent": true
+  },
+  {
+   "name": "btn_button.png",
+   "size": [
+    159,
+    64
+   ],
+   "what": "in-game button: button",
+   "transparent": true
+  },
+  {
+   "name": "btn_cima_off.png",
+   "size": [
+    56,
+    56
+   ],
+   "what": "in-game button: cima off",
+   "transparent": true
+  },
+  {
+   "name": "btn_cima_on.png",
+   "size": [
+    77,
+    44
+   ],
+   "what": "in-game button: cima on",
+   "transparent": true
+  },
+  {
+   "name": "btn_config_on.png",
+   "size": [
+    59,
+    60
+   ],
+   "what": "in-game button: config on",
+   "transparent": true
+  },
+  {
+   "name": "btn_config.png",
+   "size": [
+    47,
+    47
+   ],
+   "what": "in-game button: config",
+   "transparent": true
+  },
+  {
+   "name": "btn_deck_on.png",
+   "size": [
+    85,
+    78
+   ],
+   "what": "in-game button: deck on",
+   "transparent": true
+  },
+  {
+   "name": "btn_deck.png",
+   "size": [
+    60,
+    60
+   ],
+   "what": "in-game button: deck",
+   "transparent": true
+  },
+  {
+   "name": "btn_pause_on.png",
+   "size": [
+    57,
+    58
+   ],
+   "what": "in-game button: pause on",
+   "transparent": true
+  },
+  {
+   "name": "btn_pause.png",
+   "size": [
+    46,
+    47
+   ],
+   "what": "in-game button: pause",
+   "transparent": true
+  },
+  {
+   "name": "btn_restart_on.png",
+   "size": [
+    83,
+    88
+   ],
+   "what": "in-game button: restart on",
+   "transparent": true
+  },
+  {
+   "name": "btn_restart.png",
+   "size": [
+    59,
+    60
+   ],
+   "what": "in-game button: restart",
+   "transparent": true
+  },
+  {
+   "name": "hud_arcana.png",
+   "size": [
+    31,
+    32
+   ],
+   "what": "HUD piece: Arcana",
+   "transparent": true
+  },
+  {
+   "name": "hud_ataques.png",
+   "size": [
+    187,
+    187
+   ],
+   "what": "HUD piece: Ataques",
+   "transparent": true
+  },
+  {
+   "name": "hud_caveira.png",
+   "size": [
+    39,
+    37
+   ],
+   "what": "HUD piece: CAveira",
+   "transparent": true
+  },
+  {
+   "name": "hud_coletordearcana.png",
+   "size": [
+    103,
+    84
+   ],
+   "what": "HUD piece: ColetorDeArcana",
+   "transparent": true
+  },
+  {
+   "name": "hud_coletordearcana2.png",
+   "size": [
+    103,
+    84
+   ],
+   "what": "HUD piece: ColetorDeArcana2",
+   "transparent": true
+  },
+  {
+   "name": "hud_defensa.png",
+   "size": [
+    187,
+    187
+   ],
+   "what": "HUD piece: Defensa",
+   "transparent": true
+  },
+  {
+   "name": "hud_estrela_bronze.png",
+   "size": [
+    23,
+    22
+   ],
+   "what": "HUD piece: Estrela Bronze",
+   "transparent": true
+  },
+  {
+   "name": "hud_estrela_ouro.png",
+   "size": [
+    24,
+    23
+   ],
+   "what": "HUD piece: Estrela Ouro",
+   "transparent": true
+  },
+  {
+   "name": "hud_estrela_prata.png",
+   "size": [
+    23,
+    22
+   ],
+   "what": "HUD piece: Estrela Prata",
+   "transparent": true
+  },
+  {
+   "name": "panel_finalizao.png",
+   "size": [
+    394,
+    393
+   ],
+   "what": "panel: Finaliza\u2021\u05b6o",
+   "transparent": true
+  },
+  {
+   "name": "panel_gui_baixo.png",
+   "size": [
+    877,
+    202
+   ],
+   "what": "panel: GUI Baixo",
+   "transparent": true
+  },
+  {
+   "name": "panel_gui.png",
+   "size": [
+    792,
+    634
+   ],
+   "what": "panel: GUI",
+   "transparent": true
+  },
+  {
+   "name": "hud_gold.png",
+   "size": [
+    21,
+    23
+   ],
+   "what": "HUD piece: Gold",
+   "transparent": true
+  },
+  {
+   "name": "hud_hpback.png",
+   "size": [
+    95,
+    50
+   ],
+   "what": "HUD piece: HPBack",
+   "transparent": true
+  },
+  {
+   "name": "hud_hpbar.png",
+   "size": [
+    79,
+    9
+   ],
+   "what": "HUD piece: HPBar",
+   "transparent": true
+  },
+  {
+   "name": "panel_hpconceito.png",
+   "size": [
+    207,
+    116
+   ],
+   "what": "panel: HPConceito",
+   "transparent": true
+  },
+  {
+   "name": "panel_pause.png",
+   "size": [
+    333,
+    370
+   ],
+   "what": "panel: Pause",
+   "transparent": true
+  },
+  {
+   "name": "hud_sacrifice.png",
+   "size": [
+    103,
+    84
+   ],
+   "what": "HUD piece: Sacrifice",
+   "transparent": true
+  },
+  {
+   "name": "panel_seleo_de_carta.png",
+   "size": [
+    108,
+    124
+   ],
+   "what": "panel: Sele\u2021\u05b6o de Carta",
+   "transparent": true
+  },
+  {
+   "name": "panel_tooltip.png",
+   "size": [
+    261,
+    234
+   ],
+   "what": "panel: Tooltip",
+   "transparent": true
+  },
+  {
+   "name": "hud_vidas.png",
+   "size": [
+    26,
+    25
+   ],
+   "what": "HUD piece: Vidas",
+   "transparent": true
+  },
+  {
+   "name": "panel_you_won.png",
+   "size": [
+    401,
+    448
+   ],
+   "what": "panel: You Won",
+   "transparent": true
+  },
+  {
+   "name": "panel_youloose.png",
+   "size": [
+    334,
+    371
+   ],
+   "what": "panel: YouLoose",
+   "transparent": true
+  },
+  {
+   "name": "hud_confirm.png",
+   "size": [
+    159,
+    63
+   ],
+   "what": "HUD piece: confirm",
+   "transparent": false
+  },
+  {
+   "name": "hud_stage_clear_ampulheta.png",
+   "size": [
+    81,
+    88
+   ],
+   "what": "stage clear piece: Ampulheta",
+   "transparent": true
+  },
+  {
+   "name": "hud_stage_clear_barra_desempenho.png",
+   "size": [
+    187,
+    25
+   ],
+   "what": "stage clear piece: Barra desempenho",
+   "transparent": true
+  },
+  {
+   "name": "hud_stage_clear_desempenho.png",
+   "size": [
+    178,
+    16
+   ],
+   "what": "stage clear piece: Desempenho",
+   "transparent": true
+  },
+  {
+   "name": "menu_barra.png",
+   "size": [
+    802,
+    78
+   ],
+   "what": "menu piece: Barra",
+   "transparent": false
+  },
+  {
+   "name": "menu_botao_instructions.png",
+   "size": [
+    166,
+    109
+   ],
+   "what": "menu piece: Botao Instructions",
+   "transparent": true
+  },
+  {
+   "name": "menu_botao_start.png",
+   "size": [
+    165,
+    107
+   ],
+   "what": "menu piece: Botao Start",
+   "transparent": true
+  },
+  {
+   "name": "menu_botoes.png",
+   "size": [
+    802,
+    120
+   ],
+   "what": "menu piece: Botoes",
+   "transparent": true
+  },
+  {
+   "name": "menu_corte.png",
+   "size": [
+    400,
+    640
+   ],
+   "what": "menu piece: Corte",
+   "transparent": false
+  },
+  {
+   "name": "menu_fail.png",
+   "size": [
+    394,
+    393
+   ],
+   "what": "menu piece: Fail",
+   "transparent": true
+  },
+  {
+   "name": "menu_frase.png",
+   "size": [
+    753,
+    51
+   ],
+   "what": "menu piece: Frase",
+   "transparent": false
+  },
+  {
+   "name": "menu_logo.png",
+   "size": [
+    237,
+    233
+   ],
+   "what": "menu piece: Logo",
+   "transparent": true
+  },
+  {
+   "name": "menu_retry.png",
+   "size": [
+    56,
+    55
+   ],
+   "what": "menu piece: Retry",
+   "transparent": true
+  },
+  {
+   "name": "menu_start_bg.png",
+   "size": [
+    952,
+    714
+   ],
+   "what": "start menu piece: BG",
+   "transparent": true
+  },
+  {
+   "name": "menu_start_borda.png",
+   "size": [
+    873,
+    712
+   ],
+   "what": "start menu piece: Borda",
+   "transparent": true
+  },
+  {
+   "name": "menu_start_brilho_fundo.png",
+   "size": [
+    803,
+    584
+   ],
+   "what": "start menu piece: Brilho Fundo",
+   "transparent": true
+  },
+  {
+   "name": "menu_start_caixa.png",
+   "size": [
+    212,
+    172
+   ],
+   "what": "start menu piece: Caixa",
+   "transparent": false
+  },
+  {
+   "name": "menu_start_comear.png",
+   "size": [
+    182,
+    168
+   ],
+   "what": "start menu piece: Come\u2021ar",
+   "transparent": true
+  },
+  {
+   "name": "menu_start_instruoes.png",
+   "size": [
+    446,
+    93
+   ],
+   "what": "start menu piece: Instru\u2021oes",
+   "transparent": true
+  },
+  {
+   "name": "menu_start_logo.png",
+   "size": [
+    558,
+    406
+   ],
+   "what": "start menu piece: Logo",
+   "transparent": true
+  },
+  {
+   "name": "menu_start_brilho_g.png",
+   "size": [
+    165,
+    165
+   ],
+   "what": "start menu piece: brilho g",
+   "transparent": true
+  },
+  {
+   "name": "menu_start_brilho_m.png",
+   "size": [
+    70,
+    71
+   ],
+   "what": "start menu piece: brilho m",
+   "transparent": true
+  },
+  {
+   "name": "menu_start_brilho_p.png",
+   "size": [
+    34,
+    34
+   ],
+   "what": "start menu piece: brilho p",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_barra_branca.png",
+   "size": [
+    779,
+    36
+   ],
+   "what": "stage selection menu piece: Barra Branca",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_botao_boss_off.png",
+   "size": [
+    139,
+    115
+   ],
+   "what": "stage selection menu piece: Botao Boss off",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_botao_boss_on.png",
+   "size": [
+    139,
+    134
+   ],
+   "what": "stage selection menu piece: Botao Boss on",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_botao_fases_off.png",
+   "size": [
+    121,
+    93
+   ],
+   "what": "stage selection menu piece: Botao Fases off",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_botao_fases_on.png",
+   "size": [
+    121,
+    114
+   ],
+   "what": "stage selection menu piece: Botao Fases on",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_botao_ir.png",
+   "size": [
+    119,
+    119
+   ],
+   "what": "stage selection menu piece: Botao Ir",
+   "transparent": true
+  },
+  {
+   "name": "cardback_boss.png",
+   "size": [
+    157,
+    197
+   ],
+   "what": "card back: Cartas de Boss",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_fundo_2.png",
+   "size": [
+    952,
+    714
+   ],
+   "what": "stage selection menu piece: Fundo 2",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_fundo.png",
+   "size": [
+    801,
+    644
+   ],
+   "what": "stage selection menu piece: Fundo",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_janela_de_botoes.png",
+   "size": [
+    778,
+    200
+   ],
+   "what": "stage selection menu piece: Janela de Botoes",
+   "transparent": false
+  },
+  {
+   "name": "menu_stages_janela_de_fases.png",
+   "size": [
+    227,
+    225
+   ],
+   "what": "stage selection menu piece: Janela de Fases",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_menu_abaixo.png",
+   "size": [
+    50,
+    51
+   ],
+   "what": "stage selection menu piece: Menu Abaixo",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_menu_acima.png",
+   "size": [
+    51,
+    51
+   ],
+   "what": "stage selection menu piece: Menu Acima",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_play_over.png",
+   "size": [
+    194,
+    100
+   ],
+   "what": "stage selection menu piece: Play over",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_play.png",
+   "size": [
+    194,
+    100
+   ],
+   "what": "stage selection menu piece: Play",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_sombra.png",
+   "size": [
+    550,
+    468
+   ],
+   "what": "stage selection menu piece: Sombra",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_trancado.png",
+   "size": [
+    212,
+    212
+   ],
+   "what": "stage selection menu piece: Trancado",
+   "transparent": true
+  },
+  {
+   "name": "menu_stages_menu_seleode_fases.png",
+   "size": [
+    800,
+    640
+   ],
+   "what": "stage selection menu piece: menu_sele\u2021\u05b6ode_fases",
+   "transparent": false
+  },
+  {
+   "name": "menu_cards_menu_fundo_2.png",
+   "size": [
+    952,
+    727
+   ],
+   "what": "card selection menu piece: Menu Fundo 2",
+   "transparent": true
+  },
+  {
+   "name": "menu_cards_menu_fundo_3.png",
+   "size": [
+    952,
+    727
+   ],
+   "what": "card selection menu piece: Menu Fundo 3",
+   "transparent": true
+  },
+  {
+   "name": "menu_cards_menu_fundo.png",
+   "size": [
+    952,
+    721
+   ],
+   "what": "card selection menu piece: Menu Fundo",
+   "transparent": true
+  },
+  {
+   "name": "menu_cards_para_o_deck_sobre.png",
+   "size": [
+    129,
+    104
+   ],
+   "what": "card selection menu piece: Para o Deck Sobre",
+   "transparent": true
+  },
+  {
+   "name": "menu_cards_para_o_deck.png",
+   "size": [
+    129,
+    104
+   ],
+   "what": "card selection menu piece: Para o Deck",
+   "transparent": true
+  },
+  {
+   "name": "menu_cards_para_o_grimorio_sobre.png",
+   "size": [
+    129,
+    104
+   ],
+   "what": "card selection menu piece: Para o Grimorio Sobre",
+   "transparent": true
+  },
+  {
+   "name": "menu_cards_para_o_grimorio.png",
+   "size": [
+    129,
+    104
+   ],
+   "what": "card selection menu piece: Para o Grimorio",
+   "transparent": true
+  },
+  {
+   "name": "menu_cards_stick_azul.png",
+   "size": [
+    129,
+    49
+   ],
+   "what": "card selection menu piece: Stick azul",
+   "transparent": true
+  },
+  {
+   "name": "menu_cards_stick_verde.png",
+   "size": [
+    129,
+    49
+   ],
+   "what": "card selection menu piece: Stick verde",
+   "transparent": true
+  },
+  {
+   "name": "menu_cards_stick_vermelho.png",
+   "size": [
+    129,
+    49
+   ],
+   "what": "card selection menu piece: Stick vermelho",
+   "transparent": true
+  },
+  {
+   "name": "menu_cards_btn_baixo.png",
+   "size": [
+    139,
+    28
+   ],
+   "what": "card selection menu piece: btn_baixo",
+   "transparent": true
+  },
+  {
+   "name": "menu_cards_btn_cima.png",
+   "size": [
+    139,
+    27
+   ],
+   "what": "card selection menu piece: btn_cima",
+   "transparent": false
+  },
+  {
+   "name": "menu_cards_button_red.png",
+   "size": [
+    129,
+    70
+   ],
+   "what": "card selection menu piece: button_red",
+   "transparent": true
+  },
+  {
+   "name": "rune_cardselect.png",
+   "size": [
+    200,
+    150
+   ],
+   "what": "upgrade rune card: cardSelect",
+   "transparent": true
+  },
+  {
+   "name": "rune_damage.png",
+   "size": [
+    200,
+    150
+   ],
+   "what": "upgrade rune card: damage",
+   "transparent": true
+  },
+  {
+   "name": "rune_health.png",
+   "size": [
+    200,
+    150
+   ],
+   "what": "upgrade rune card: health",
+   "transparent": true
+  },
+  {
+   "name": "rune_range.png",
+   "size": [
+    200,
+    150
+   ],
+   "what": "upgrade rune card: range",
+   "transparent": true
+  },
+  {
+   "name": "rune_speed.png",
+   "size": [
+    200,
+    150
+   ],
+   "what": "upgrade rune card: speed",
+   "transparent": true
+  },
+  {
+   "name": "misc_0_1.png",
+   "size": [
+    64,
+    64
+   ],
+   "what": "misc piece: 0-1",
+   "transparent": true
+  },
+  {
+   "name": "misc_1_0.png",
+   "size": [
+    64,
+    64
+   ],
+   "what": "misc piece: 1-0",
+   "transparent": true
+  },
+  {
+   "name": "misc_2_1.png",
+   "size": [
+    64,
+    64
+   ],
+   "what": "misc piece: 2-1",
+   "transparent": true
+  },
+  {
+   "name": "misc_defense_up.png",
+   "size": [
+    123,
+    71
+   ],
+   "what": "misc piece: Defense Up",
+   "transparent": true
+  },
+  {
+   "name": "misc_loading_r.png",
+   "size": [
+    554,
+    641
+   ],
+   "what": "misc piece: Loading R",
+   "transparent": true
+  },
+  {
+   "name": "misc_loading.png",
+   "size": [
+    548,
+    641
+   ],
+   "what": "misc piece: Loading",
+   "transparent": true
+  },
+  {
+   "name": "misc_loadinga.png",
+   "size": [
+    96,
+    95
+   ],
+   "what": "misc piece: Loadinga",
+   "transparent": true
+  },
+  {
+   "name": "misc_lupa_menos.png",
+   "size": [
+    115,
+    115
+   ],
+   "what": "misc piece: Lupa Menos",
+   "transparent": true
+  },
+  {
+   "name": "misc_lupa_plus.png",
+   "size": [
+    145,
+    145
+   ],
+   "what": "misc piece: Lupa plus",
+   "transparent": true
+  },
+  {
+   "name": "misc_moldura.png",
+   "size": [
+    203,
+    204
+   ],
+   "what": "misc piece: Moldura",
+   "transparent": true
+  },
+  {
+   "name": "misc_mouse.png",
+   "size": [
+    104,
+    101
+   ],
+   "what": "misc piece: Mouse",
+   "transparent": true
+  },
+  {
+   "name": "misc_nuven_a.png",
+   "size": [
+    153,
+    335
+   ],
+   "what": "misc piece: Nuven A",
+   "transparent": true
+  },
+  {
+   "name": "misc_nuven_b.png",
+   "size": [
+    186,
+    390
+   ],
+   "what": "misc piece: Nuven B",
+   "transparent": true
+  },
+  {
+   "name": "misc_nuven_c.png",
+   "size": [
+    140,
+    355
+   ],
+   "what": "misc piece: Nuven C",
+   "transparent": true
+  },
+  {
+   "name": "misc_nuvens.png",
+   "size": [
+    518,
+    490
+   ],
+   "what": "misc piece: Nuvens",
+   "transparent": true
+  },
+  {
+   "name": "misc_speed_up.png",
+   "size": [
+    123,
+    71
+   ],
+   "what": "misc piece: Speed Up",
+   "transparent": true
+  },
+  {
+   "name": "misc_summonsite.png",
+   "size": [
+    53,
+    44
+   ],
+   "what": "misc piece: SummonSite",
+   "transparent": true
+  },
+  {
+   "name": "item_cetrocaveira.png",
+   "size": [
+    81,
+    38
+   ],
+   "what": "item icon: CetroCaveira",
+   "transparent": true
+  },
+  {
+   "name": "item_mascara_do_xama.png",
+   "size": [
+    57,
+    49
+   ],
+   "what": "item icon: Mascara do Xama",
+   "transparent": true
+  },
+  {
+   "name": "menu_genericmenu.png",
+   "size": [
+    800,
+    640
+   ],
+   "what": "menu piece: GenericMenu",
+   "transparent": false
+  },
+  {
+   "name": "menu_rune_stripe.png",
+   "size": [
+    538,
+    25
+   ],
+   "what": "menu piece: rune stripe",
+   "transparent": true
+  }
+ ]
+}
