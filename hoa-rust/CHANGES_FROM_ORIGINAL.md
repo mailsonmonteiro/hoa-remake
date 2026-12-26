@@ -318,6 +318,31 @@ This file only covers the remake's changes.
 - Art: hoa-art/map-characters, cut to size by tools/import_npcs.py into
   assets/npcs. Code and tests: src/npc_pics.rs, src/npc_table.rs.
 
+### 24. Fifteen stages on three lands (2026-12-26)
+- Original: one collision layout, Fase 1, for every stage. The other maps
+  drawn for the game (lake, bridge, crossroads, crypts) never got one.
+- Remake: five stages for each boss, and the land always matches the boss you
+  meet next. Stages 1 to 3 are the Slime King's meadow and swamp, 4 to 6 the
+  Skull Lord's dead land, 7 to 9 the Elder Beholder's violet land. Each run
+  deals three of the five at random, none twice.
+- The original map is Meadow Ford, one of the Slime King's, with the same
+  blocked cells, wells and entrances. Four others start from maps the designer
+  drew: Orchard Roads, Lake Meadow, Old Bridge and Bone Crossroads.
+- They play differently, not just look it: 3 to 6 entrances, bridges, fords,
+  walls, islands, long ways round, wells inside or outside the defences.
+- A stage is a file, assets/stages/<id>.json, described in
+  assets/stages/FORMAT.md. Drop one on the game and every stage of a new run
+  uses it.
+- Balance: no number changed. Each stage was compared with the original map by
+  the test bot (hoa_balance.yaml, change 24). The bot now places its heroes by
+  looking at the ways in, on any map, so it wins more than it did before:
+  about 65% of runs on the original map against 41% with its old fixed spots.
+  Compare new figures only with that 65%.
+- Art: hoa-art/themes, brought in by tools/import_themes.py. The ground is
+  painted from the terrain letters by src/ground.rs. Code: src/stages.rs,
+  src/scenery.rs, src/ambient.rs, src/stage_file.rs; layouts in
+  tools/make_stages.py. Tests: src/sim_tests.rs, tools/test_stage_file.mjs.
+
 Changes 5 to 15: the numbers the designer didn't set are starting values, marked
 START in hoa-source/hoa_balance.yaml under `progression`. Characters
 and artifacts are drawn in code (characters until change 23), and evolved heroes carry a gold star. Code: src/progression.rs, src/run.rs,

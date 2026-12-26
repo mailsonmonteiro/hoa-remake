@@ -18,31 +18,34 @@ KINDS = json.load(open(os.path.join(OUT, "kinds.json"), encoding="utf-8"))["kind
 
 # What a wood is made of: (kind, weight), and what lies around in the open.
 WOODS = {
-    "slime": [("tree_round_1", 4), ("tree_round_2", 4), ("tree_round_3", 4), ("apple_tree_1", 2), ("apple_tree_2", 2), ("tree_young", 2), ("tree_slime", 0)],
-    "skull": [("bare_tree_1", 5), ("bare_tree_2", 5), ("grave_broken", 1), ("boulder_1", 1)],
-    "beholder": [("tree_arcane_1", 4), ("tree_arcane_2", 3), ("tree_arcane_3", 3), ("crystal_blue", 1), ("crystal_pink", 1), ("eye_plant_1", 1)],
+    "slime": [("tree_round_1", 4), ("tree_round_2", 4), ("tree_round_3", 4), ("apple_tree_1", 2), ("apple_tree_2", 2), ("tree_young", 2)],
+    "swamp": [("tree_mangrove", 4), ("tree_willow", 4), ("tree_slime_drip", 5), ("tree_round_1", 2), ("tree_round_3", 2)],
+    "skull": [("tree_dead_tall", 4), ("tree_dead_moss", 4), ("tree_dead_hollow", 3)],
+    "beholder": [("tree_violet", 5), ("tree_pink_spiral", 4), ("tree_orbs", 2), ("crystals_violet", 1), ("mushroom_giant", 1)],
 }
 SMALL = {
     "slime": ["bush", "bush_berry", "bush_wide", "rock", "stump", "boulder_mossy", "log"],
-    "skull": ["grave_stone", "grave_cross", "grave_broken", "rock", "skull_pile", "stump"],
-    "beholder": ["crystal_small", "eye_plant_2", "eye_plant_1", "crystal_small", "floating_rock"],
+    "swamp": ["bush_lily_leaves", "bush_wide", "stump_slime", "boulder_slime", "log_mossy", "mushrooms_spotted"],
+    "skull": ["gravestone_round", "gravestone_cross", "bush_thorn", "bone_pile", "rubble_heap"],
+    "beholder": ["crystals_cyan_small", "bush_berries", "plant_eye_buds", "boulder_veined", "plant_eye_flower"],
 }
 LOOSE = {
     "slime": ["grass_tuft", "flower_patch", "flower_patch", "grass_tuft"],
-    "skull": ["bones", "bones", "grass_tuft"],
+    "swamp": ["grass_tuft", "slime_puddle", "flower_patch", "slime_puddle"],
+    "skull": ["rubble_small"],
     "beholder": [],
 }
 
 
 class Stage:
-    def __init__(self, id, name, theme, note, wells, spawns, seed=1):
+    def __init__(self, id, name, theme, note, wells, spawns, seed=1, wild=None):
         self.id, self.name, self.theme, self.note = id, name, theme, note
         self.wells, self.spawns = wells, spawns
         self.t = [["g"] * GW for _ in range(GH)]
         self.woods = set()
         self.props = []
         self.rng = random.Random(seed)
-        self.mix = dict(WOODS[theme])
+        self.wild = wild or theme
 
     # ---- which cells
     def cells(self, inside):
@@ -114,7 +117,7 @@ class Stage:
     def fill_woods(self):
         """Trees where there is depth for them, stones and bushes on thin spots."""
         rng, feet = self.rng, []
-        kinds, weights = zip(*self.mix.items())
+        kinds, weights = zip(*WOODS[self.wild])
         order = sorted(self.woods, key=lambda c: (c[1], c[0]))
         for x, y in order:
             if y > 36:
@@ -131,14 +134,14 @@ class Stage:
             if deep >= 5 and rng.random() < .86:
                 kind = rng.choices(kinds, weights)[0]
             else:
-                kind = rng.choice(SMALL[self.theme])
+                kind = rng.choice(SMALL[self.wild])
             feet.append((fx, fy))
             self.prop(kind, fx, fy, blocks=False, scale=round(rng.uniform(.88, 1.12), 2), flip=rng.random() < .5)
 
     def loose(self, n=16):
         busy = [(p["x"], p["y"]) for p in self.props] + list(self.wells)
         for _ in range(n * 6):
-            if n == 0 or not LOOSE[self.theme]:
+            if n == 0 or not LOOSE[self.wild]:
                 return
             x, y = self.rng.uniform(20, 780), self.rng.uniform(60, 510)
             cx, cy = int(x // C), int(y // C)
@@ -147,7 +150,7 @@ class Stage:
             if any(math.hypot(x - a, y - b) < 48 for a, b in busy):
                 continue
             busy.append((x, y))
-            self.prop(self.rng.choice(LOOSE[self.theme]), x, y, blocks=False, flip=self.rng.random() < .5)
+            self.prop(self.rng.choice(LOOSE[self.wild]), x, y, blocks=False, flip=self.rng.random() < .5)
             n -= 1
 
     def rects(self):
@@ -217,7 +220,7 @@ def lake_meadow():
     s.blob("w", 400, 70, 125, 150).blob("w", 400, 200, 70, 60)
     s.line("p", 36, (0, 160), (100, 170), (135, 330), (190, 430), (290, 440), (330, 330), (470, 330), (520, 440), (640, 425), (680, 300), (700, 0))
     for x, y in ((262, 150), (285, 205), (322, 252), (530, 170), (505, 226), (470, 262)):
-        s.prop("reeds", x, y, blocks=False)
+        s.prop("reeds_cattail", x, y, blocks=False)
     s.prop("boulder_large", 300, 505).prop("sign", 60, 215)
     return s
 
@@ -225,15 +228,14 @@ def lake_meadow():
 @stage
 def slime_delta():
     s = Stage("slime_delta", "Slime Delta", "slime", "A slime stream splits in two. Two bridges lead to the Summoner, and the south lies open.",
-              [[400, 385], [130, 190], [670, 190]], [[2, 120], [798, 120], [2, 330], [798, 330], [400, 530]], 3)
-    s.mix.update(tree_slime=3, apple_tree_1=0, apple_tree_2=0)
+              [[400, 385], [130, 190], [670, 190]], [[2, 120], [798, 120], [2, 330], [798, 330], [400, 530]], 3, "swamp")
     s.wood_blob(270, 90, 60, 50).wood_blob(530, 90, 60, 50).wood_blob(70, 500, 80, 40).wood_blob(730, 500, 80, 40)
     s.edge_woods(36)
     s.line("o", 50, (400, -20), (400, 150)).line("o", 46, (400, 150), (290, 225), (285, 330), (160, 410), (-20, 430)).line("o", 46, (400, 150), (510, 225), (515, 330), (640, 410), (820, 430))
     s.blob("o", 400, 150, 62, 44)
     s.box("b", 256, 256, 64, 48).box("b", 480, 256, 64, 48)
     s.blob("d", 130, 300, 90, 40, only="g").blob("d", 670, 300, 90, 40, only="g").blob("d", 400, 470, 120, 40, only="g")
-    for x, y, k in ((340, 235, "mushroom_slime"), (462, 238, "mushroom_red"), (215, 440, "slime_mound"), (590, 446, "slime_mound"), (60, 260, "mushroom_red"), (735, 262, "mushroom_slime")):
+    for x, y, k in ((340, 235, "mushrooms_spotted"), (462, 238, "stump_slime"), (215, 440, "boulder_slime"), (590, 446, "boulder_slime"), (60, 260, "landmark_slime_well"), (735, 262, "mushrooms_spotted")):
         s.prop(k, x, y)
     return s
 
@@ -241,8 +243,7 @@ def slime_delta():
 @stage
 def sinking_bog():
     s = Stage("sinking_bog", "Sinking Bog", "slime", "A broken ring of slime around the Summoner, with four gaps to hold and enemies on every side.",
-              [[400, 265], [120, 130], [680, 410]], [[2, 260], [250, 2], [600, 2], [798, 230], [560, 530], [200, 530]], 5)
-    s.mix.update(tree_slime=4, apple_tree_1=0, apple_tree_2=0)
+              [[400, 265], [120, 130], [680, 410]], [[2, 260], [250, 2], [600, 2], [798, 230], [560, 530], [200, 530]], 5, "swamp")
     s.wood_blob(60, 440, 60, 60).wood_blob(745, 80, 60, 60).wood_blob(420, 30, 60, 26)
     s.edge_woods(26)
     ring = [(400 + 190 * math.cos(math.radians(a)), 265 + 138 * math.sin(math.radians(a))) for a in range(0, 361, 6)]
@@ -250,10 +251,10 @@ def sinking_bog():
     for a in range(0, 360, 90):
         s.line("o", 46, *[ring[(a + k) // 6 % 60] for k in range(24, 90 - 11, 6)])
     s.blob("o", 92, 332, 54, 38).blob("o", 715, 300, 44, 34).blob("o", 160, 440, 40, 26).blob("o", 640, 95, 44, 26)
-    for x, y, k in ((230, 90, "mushroom_slime"), (560, 440, "mushroom_red"), (330, 470, "slime_mound"), (480, 80, "slime_mound"), (650, 230, "mushroom_slime"), (170, 230, "mushroom_red")):
+    for x, y, k in ((230, 90, "mushrooms_spotted"), (560, 440, "stump_slime"), (330, 470, "boulder_slime"), (480, 80, "boulder_slime"), (650, 230, "mushrooms_spotted"), (170, 230, "stump_slime")):
         s.prop(k, x, y)
     for x, y in ((130, 352), (60, 300), (690, 330), (200, 462), (610, 118)):
-        s.prop("reeds", x, y, blocks=False)
+        s.prop("reeds_cattail", x, y, blocks=False)
     return s
 
 
@@ -270,10 +271,12 @@ def graveyard_gate():
     for b in ((224, 112, 416, 32), (224, 112, 32, 128), (224, 320, 32, 128), (608, 112, 32, 64), (608, 256, 32, 192), (224, 416, 176, 32), (464, 416, 176, 32)):
         s.box("c", *b)
     for i, (x, y) in enumerate(((285, 190), (325, 190), (365, 190), (505, 190), (545, 190), (585, 190), (505, 355), (545, 355), (585, 355), (585, 400), (505, 400))):
-        s.prop(("grave_stone", "grave_cross", "grave_broken")[i % 3], x, y)
-    s.prop("tomb", 548, 305)
+        s.prop(("gravestone_round", "gravestone_cross", "gravestone_round")[i % 3], x, y)
+    s.prop("landmark_crypt", 560, 312).prop("coffin_stone", 290, 215)
+    for x, y in ((290, 480), (530, 480), (690, 240), (190, 160)):
+        s.prop("fence_iron_broken", x, y)
     for x, y in ((205, 250), (205, 330), (655, 185), (655, 268), (390, 470), (478, 470)):
-        s.prop("lamp", x, y)
+        s.prop("lamp_green_flame", x, y)
     return s
 
 
@@ -288,8 +291,8 @@ def old_bridge():
     s.line("p", 36, (400, 264), (520, 240), (650, 235), (700, 180), (800, 160))
     s.box("b", 304, 240, 112, 48).box("f", 208, 352, 64, 112, only="w")
     for x, y in ((300, 226), (300, 310), (424, 226), (424, 310), (640, 205)):
-        s.prop("lamp", x, y)
-    s.prop("obelisk", 480, 200).prop("skull_pile", 610, 200).prop("grave_stone", 660, 370).prop("grave_cross", 700, 370).prop("boulder_1", 170, 350)
+        s.prop("lamp_green_flame", x, y)
+    s.prop("boulder_skull", 480, 200).prop("bone_pile", 610, 200).prop("gravestone_round", 660, 370).prop("gravestone_cross", 700, 370).prop("boulder_1", 170, 350)
     return s
 
 
@@ -303,11 +306,11 @@ def crypt_rows():
     s.line("p", 36, (0, 60), (600, 62), (700, 120), (700, 220), (620, 230), (110, 232), (85, 330), (180, 400), (610, 425))
     s.box("c", 96, 112, 528, 40).box("c", 176, 288, 624, 40)
     for i, x in enumerate((130, 210, 290, 480, 560)):
-        s.prop(("grave_stone", "grave_cross")[i % 2], x, 184)
-    s.prop("tomb", 300, 395).prop("tomb", 745, 480)
+        s.prop(("gravestone_round", "gravestone_cross")[i % 2], x, 184)
+    s.prop("landmark_crypt", 300, 402).prop("landmark_crypt", 745, 490).prop("ribcage", 440, 480).prop("fence_iron_broken", 40, 180)
     for x, y in ((650, 105), (650, 170), (150, 285), (150, 345), (440, 385), (760, 385)):
-        s.prop("lamp", x, y)
-    s.prop("skull_pile", 520, 350).prop("grave_broken", 200, 460)
+        s.prop("lamp_green_flame", x, y)
+    s.prop("bone_pile", 520, 355).prop("coffin_stone", 200, 460)
     return s
 
 
@@ -320,7 +323,7 @@ def tar_fields():
     s.blob("d", 420, 260, 210, 130, only="g").blob("d", 120, 330, 110, 60, only="g").blob("d", 660, 230, 90, 60, only="g")
     for x, y, rx, ry in ((130, 130, 60, 34), (330, 120, 56, 30), (560, 150, 64, 36), (680, 270, 50, 44), (180, 345, 60, 36), (320, 410, 66, 34), (500, 390, 40, 26), (700, 450, 50, 30)):
         s.blob("o", x, y, rx, ry)
-    for x, y, k in ((245, 170, "skull_pile"), (470, 120, "bare_tree_1"), (610, 340, "obelisk"), (90, 230, "bare_tree_2"), (420, 470, "skull_pile"), (725, 190, "bare_tree_2"), (250, 300, "grave_broken")):
+    for x, y, k in ((245, 170, "bone_pile"), (470, 120, "tree_dead_tall"), (610, 340, "boulder_skull"), (90, 230, "tree_dead_hollow"), (420, 470, "bone_pile"), (725, 190, "tree_dead_hollow"), (250, 300, "ribcage"), (520, 300, "coffin_stone")):
         s.prop(k, x, y)
     return s
 
@@ -334,8 +337,8 @@ def bone_cross():
     s.line("p", 44, (0, 265), (800, 265)).line("p", 44, (405, 0), (405, 540)).line("p", 32, (625, 120), (625, 265))
     s.blob("p", 405, 265, 70, 52)
     for x, y in ((335, 200), (475, 200), (335, 345), (475, 345)):
-        s.prop("lamp", x, y)
-    s.prop("obelisk", 545, 345).prop("skull_pile", 270, 200).prop("tomb", 230, 345)
+        s.prop("lamp_green_flame", x, y)
+    s.prop("boulder_skull", 545, 345).prop("bone_pile", 270, 200).prop("landmark_crypt", 230, 345)
     return s
 
 
@@ -352,7 +355,7 @@ def crystal_canyon():
     s.box("c", 220, 0, 580, 64).box("c", 240, 480, 560, 160)
     s.blob("c", 470, 215, 44, 34).blob("c", 610, 215, 30, 26)
     s.edge_woods(26)
-    for x, y, k in ((520, 395, "crystal_pink"), (400, 170, "crystal_small"), (700, 170, "crystal_blue"), (250, 170, "eye_plant_2"), (240, 400, "crystal_blue"), (60, 170, "rune_stone"), (60, 380, "eye_plant_1")):
+    for x, y, k in ((520, 395, "crystals_violet"), (400, 170, "crystals_cyan_small"), (700, 170, "crystals_cyan"), (250, 170, "plant_eye_buds"), (240, 400, "crystals_cyan"), (60, 170, "landmark_eye_orb"), (300, 215, "arch_pillar"), (60, 380, "plant_eye_flower")):
         s.prop(k, x, y)
     return s
 
@@ -368,10 +371,11 @@ def void_isles():
     s.box("b", 192, 208, 96, 48, only="o").box("b", 512, 240, 96, 48, only="o").box("b", 80, 224, 48, 160, only="o").box("b", 336, 336, 48, 96, only="o").box("b", 700, 270, 48, 120, only="o")
     s.box("g", 310, 416, 90, 64)
     s.blob("d", 400, 262, 90, 66, only="g")
-    for x, y, k in ((60, 90, "tree_arcane_1"), (150, 95, "crystal_small"), (60, 480, "tree_arcane_2"), (190, 470, "eye_plant_1"), (740, 100, "tree_arcane_3"), (640, 110, "eye_plant_2"),
-                    (600, 440, "crystal_blue"), (740, 480, "tree_arcane_1"), (330, 200, "crystal_small"), (490, 330, "rune_stone"), (490, 200, "crystal_pink")):
+    for x, y, k in ((60, 90, "tree_violet"), (150, 95, "crystals_cyan_small"), (60, 480, "tree_pink_spiral"), (190, 470, "plant_eye_flower"), (740, 100, "tree_orbs"), (640, 110, "plant_eye_buds"),
+                    (600, 440, "crystals_cyan"), (740, 480, "tree_violet"), (330, 200, "crystals_cyan_small"), (490, 330, "obelisk_rune"), (490, 200, "crystals_violet")):
         s.prop(k, x, y)
-    s.prop("floating_rock", 300, 90, blocks=False).prop("floating_rock", 520, 90, blocks=False, flip=True, scale=.8)
+    s.prop("arch_broken", 400, 205).prop("arch_pillar", 640, 480)
+    s.prop("rock_floating", 300, 90, blocks=False).prop("rock_floating", 520, 90, blocks=False, flip=True, scale=.8)
     return s
 
 
@@ -384,7 +388,7 @@ def the_spiral():
         s.box("c", *b)
     s.wood_blob(400, 510, 90, 26).wood_blob(735, 480, 60, 40)
     s.edge_woods(24)
-    for x, y, k in ((315, 150, "crystal_blue"), (315, 300, "crystal_small"), (500, 300, "eye_plant_2"), (110, 190, "rune_stone"), (700, 210, "crystal_pink"), (110, 440, "eye_plant_1"), (500, 170, "rune_stone")):
+    for x, y, k in ((315, 150, "crystals_cyan"), (315, 300, "crystals_cyan_small"), (500, 300, "plant_eye_buds"), (110, 190, "landmark_eye_orb"), (700, 210, "crystals_violet"), (110, 440, "plant_eye_flower"), (500, 240, "obelisk_rune")):
         s.prop(k, x, y)
     return s
 
@@ -398,7 +402,7 @@ def twin_rivers():
     s.line("w", 52, (250, -20), (230, 100), (270, 220), (235, 340), (240, 440), (220, 560)).line("w", 52, (560, -20), (580, 110), (540, 230), (575, 330), (560, 440), (590, 560))
     s.box("f", 176, 112, 128, 64, only="w").box("f", 176, 400, 128, 64, only="w").box("f", 480, 240, 144, 64, only="w")
     s.blob("d", 400, 270, 70, 90, only="g")
-    for x, y, k in ((330, 180, "crystal_small"), (470, 170, "crystal_blue"), (470, 380, "eye_plant_1"), (330, 340, "rune_stone"), (150, 210, "crystal_pink"), (660, 130, "eye_plant_2"), (650, 340, "crystal_small")):
+    for x, y, k in ((330, 180, "crystals_cyan_small"), (470, 170, "crystals_cyan"), (470, 380, "plant_eye_flower"), (330, 340, "obelisk_rune"), (150, 210, "crystals_violet"), (660, 130, "plant_eye_buds"), (650, 340, "crystals_cyan_small")):
         s.prop(k, x, y)
     return s
 
@@ -413,8 +417,9 @@ def the_gaze():
     s.box("g", 40, 216, 96, 100).box("g", 664, 216, 96, 100)
     s.box("b", 376, 48, 48, 96, only="o").box("b", 376, 384, 48, 96, only="o")
     s.blob("d", 400, 265, 118, 90, only="g").blob("p", 400, 265, 62, 48)
+    s.prop("landmark_eye_orb", 90, 190).prop("landmark_eye_orb", 710, 190, flip=True)
     for a in range(20, 360, 40):
-        k = ("crystal_small", "crystal_pink", "eye_plant_2")[a // 40 % 3]
+        k = ("crystals_cyan_small", "crystals_violet", "plant_eye_buds")[a // 40 % 3]
         x, y = 400 + 122 * math.cos(math.radians(a)), 268 + 96 * math.sin(math.radians(a))
         if a not in (260, 100):
             s.prop(k, x, y)

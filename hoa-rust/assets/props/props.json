@@ -28,43 +28,43 @@
       ],
       "source": "prop_set_all_v1.png"
     },
-    "bare_tree_1": {
+    "arch_broken": {
+      "cells": [
+        3,
+        1
+      ],
+      "draw_height": 60.0,
+      "foot": [
+        33.9,
+        120.0
+      ],
+      "source": "themes/beholder/arch_broken.png",
+      "theme": "beholder"
+    },
+    "arch_pillar": {
       "cells": [
         2,
         1
       ],
-      "draw_height": 58.0,
+      "draw_height": 46.0,
       "foot": [
-        45.1,
-        116.0
+        24.3,
+        92.0
       ],
-      "source": "draw_theme_props.py",
-      "theme": "skull"
+      "source": "themes/beholder/arch_pillar.png",
+      "theme": "beholder"
     },
-    "bare_tree_2": {
+    "bone_pile": {
       "cells": [
-        2,
+        1,
         1
       ],
-      "draw_height": 54.0,
+      "draw_height": 17.0,
       "foot": [
-        40.8,
-        108.0
+        23.5,
+        34.0
       ],
-      "source": "draw_theme_props.py",
-      "theme": "skull"
-    },
-    "bones": {
-      "cells": [
-        0,
-        0
-      ],
-      "draw_height": 12.0,
-      "foot": [
-        21.8,
-        23.0
-      ],
-      "source": "draw_theme_props.py",
+      "source": "themes/skull/bone_pile.png",
       "theme": "skull"
     },
     "boulder_1": {
@@ -109,6 +109,45 @@
       ],
       "source": "prop_set_all_v1.png"
     },
+    "boulder_skull": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 32.0,
+      "foot": [
+        38.0,
+        64.0
+      ],
+      "source": "themes/skull/boulder_skull.png",
+      "theme": "skull"
+    },
+    "boulder_slime": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 28.0,
+      "foot": [
+        28.9,
+        56.0
+      ],
+      "source": "themes/slime/boulder_slime.png",
+      "theme": "slime"
+    },
+    "boulder_veined": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 27.0,
+      "foot": [
+        41.1,
+        54.0
+      ],
+      "source": "themes/beholder/boulder_veined.png",
+      "theme": "beholder"
+    },
     "bush": {
       "box": [
         680,
@@ -123,6 +162,19 @@
       ],
       "source": "prop_set_all_v1.png"
     },
+    "bush_berries": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 17.0,
+      "foot": [
+        20.7,
+        34.0
+      ],
+      "source": "themes/beholder/bush_berries.png",
+      "theme": "beholder"
+    },
     "bush_berry": {
       "box": [
         1088,
@@ -136,6 +188,32 @@
         34.0
       ],
       "source": "prop_set_all_v1.png"
+    },
+    "bush_lily_leaves": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 17.0,
+      "foot": [
+        19.9,
+        34.0
+      ],
+      "source": "themes/slime/bush_lily_leaves.png",
+      "theme": "slime"
+    },
+    "bush_thorn": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 18.0,
+      "foot": [
+        26.2,
+        35.0
+      ],
+      "source": "themes/skull/bush_thorn.png",
+      "theme": "skull"
     },
     "bush_wide": {
       "box": [
@@ -169,83 +247,70 @@
       ],
       "source": "prop_set_all_v1.png"
     },
-    "crystal_blue": {
+    "coffin_stone": {
       "cells": [
         2,
         1
       ],
-      "draw_height": 44.0,
+      "draw_height": 24.0,
       "foot": [
-        39.5,
-        85.0
+        19.1,
+        48.0
       ],
-      "source": "draw_theme_props.py",
+      "source": "themes/skull/coffin_stone.png",
+      "theme": "skull"
+    },
+    "crystals_cyan": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 36.0,
+      "foot": [
+        27.5,
+        72.0
+      ],
+      "source": "themes/beholder/crystals_cyan.png",
       "theme": "beholder"
     },
-    "crystal_pink": {
+    "crystals_cyan_small": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 17.0,
+      "foot": [
+        13.4,
+        34.0
+      ],
+      "source": "themes/beholder/crystals_cyan.png",
+      "theme": "beholder"
+    },
+    "crystals_violet": {
       "cells": [
         2,
         1
       ],
       "draw_height": 42.0,
       "foot": [
-        37.5,
-        81.0
+        29.6,
+        84.0
       ],
-      "source": "draw_theme_props.py",
+      "source": "themes/beholder/crystals_violet.png",
       "theme": "beholder"
     },
-    "crystal_small": {
+    "fence_iron_broken": {
       "cells": [
-        1,
+        2,
         1
       ],
-      "draw_height": 18.0,
+      "draw_height": 27.0,
       "foot": [
-        21.4,
-        36.0
+        45.8,
+        54.0
       ],
-      "source": "draw_theme_props.py",
-      "theme": "beholder"
-    },
-    "eye_plant_1": {
-      "cells": [
-        1,
-        1
-      ],
-      "draw_height": 38.0,
-      "foot": [
-        31.4,
-        76.0
-      ],
-      "source": "draw_theme_props.py",
-      "theme": "beholder"
-    },
-    "eye_plant_2": {
-      "cells": [
-        1,
-        1
-      ],
-      "draw_height": 32.0,
-      "foot": [
-        34.3,
-        64.0
-      ],
-      "source": "draw_theme_props.py",
-      "theme": "beholder"
-    },
-    "floating_rock": {
-      "cells": [
-        1,
-        1
-      ],
-      "draw_height": 40.0,
-      "foot": [
-        35.9,
-        62.0
-      ],
-      "source": "draw_theme_props.py",
-      "theme": "beholder"
+      "source": "themes/skull/fence_iron_broken.png",
+      "theme": "skull"
     },
     "flower_patch": {
       "box": [
@@ -275,57 +340,83 @@
       ],
       "source": "prop_set_all_v1.png"
     },
-    "grave_broken": {
+    "gravestone_cross": {
       "cells": [
         1,
         1
       ],
-      "draw_height": 23.0,
+      "draw_height": 30.0,
       "foot": [
-        20.3,
-        45.0
+        19.5,
+        60.0
       ],
-      "source": "draw_theme_props.py",
+      "source": "themes/skull/gravestone_cross.png",
       "theme": "skull"
     },
-    "grave_cross": {
+    "gravestone_round": {
       "cells": [
         1,
         1
       ],
-      "draw_height": 27.0,
+      "draw_height": 24.0,
       "foot": [
-        22.2,
-        53.0
+        25.8,
+        48.0
       ],
-      "source": "draw_theme_props.py",
+      "source": "themes/skull/gravestone_round.png",
       "theme": "skull"
     },
-    "grave_stone": {
-      "cells": [
-        1,
-        1
-      ],
-      "draw_height": 25.0,
-      "foot": [
-        20.5,
-        49.0
-      ],
-      "source": "draw_theme_props.py",
-      "theme": "skull"
-    },
-    "lamp": {
+    "lamp_green_flame": {
       "cells": [
         1,
         1
       ],
       "draw_height": 50.0,
       "foot": [
-        21.0,
-        98.0
+        10.8,
+        100.0
       ],
-      "source": "draw_theme_props.py",
+      "source": "themes/skull/lamp_green_flame.png",
       "theme": "skull"
+    },
+    "landmark_crypt": {
+      "cells": [
+        3,
+        2
+      ],
+      "draw_height": 60.0,
+      "foot": [
+        51.9,
+        120.0
+      ],
+      "source": "themes/skull/landmark_crypt.png",
+      "theme": "skull"
+    },
+    "landmark_eye_orb": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 54.0,
+      "foot": [
+        35.3,
+        108.0
+      ],
+      "source": "themes/beholder/landmark_eye_orb.png",
+      "theme": "beholder"
+    },
+    "landmark_slime_well": {
+      "cells": [
+        2,
+        2
+      ],
+      "draw_height": 44.0,
+      "foot": [
+        33.5,
+        88.0
+      ],
+      "source": "themes/slime/landmark_slime_well.png",
+      "theme": "slime"
     },
     "log": {
       "box": [
@@ -341,57 +432,109 @@
       ],
       "source": "prop_set_all_v1.png"
     },
-    "mushroom_red": {
+    "log_mossy": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 18.0,
+      "foot": [
+        10.6,
+        36.0
+      ],
+      "source": "themes/slime/log_mossy.png",
+      "theme": "slime"
+    },
+    "mushroom_giant": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 36.0,
+      "foot": [
+        34.2,
+        72.0
+      ],
+      "source": "themes/beholder/mushroom_giant.png",
+      "theme": "beholder"
+    },
+    "mushrooms_spotted": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 21.0,
+      "foot": [
+        24.7,
+        42.0
+      ],
+      "source": "themes/slime/mushrooms_spotted.png",
+      "theme": "slime"
+    },
+    "obelisk_rune": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 44.0,
+      "foot": [
+        31.6,
+        88.0
+      ],
+      "source": "themes/beholder/obelisk_rune.png",
+      "theme": "beholder"
+    },
+    "plant_eye_buds": {
       "cells": [
         1,
         1
       ],
       "draw_height": 26.0,
       "foot": [
-        29.8,
-        50.0
+        22.2,
+        52.0
       ],
-      "source": "draw_theme_props.py",
-      "theme": "slime"
+      "source": "themes/beholder/plant_eye_buds.png",
+      "theme": "beholder"
     },
-    "mushroom_slime": {
+    "plant_eye_flower": {
       "cells": [
         1,
         1
       ],
-      "draw_height": 22.0,
+      "draw_height": 38.0,
       "foot": [
-        25.4,
-        42.0
+        27.7,
+        76.0
       ],
-      "source": "draw_theme_props.py",
-      "theme": "slime"
+      "source": "themes/beholder/plant_eye_flower.png",
+      "theme": "beholder"
     },
-    "obelisk": {
-      "cells": [
-        2,
-        1
-      ],
-      "draw_height": 62.0,
-      "foot": [
-        31.5,
-        118.0
-      ],
-      "source": "draw_theme_props.py",
-      "theme": "skull"
-    },
-    "reeds": {
+    "reeds_cattail": {
       "cells": [
         0,
         0
       ],
       "draw_height": 28.0,
       "foot": [
-        22.0,
-        55.0
+        20.1,
+        56.0
       ],
-      "source": "draw_theme_props.py",
+      "source": "themes/slime/reeds_cattail.png",
       "theme": "slime"
+    },
+    "ribcage": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 22.0,
+      "foot": [
+        29.4,
+        43.0
+      ],
+      "source": "themes/skull/ribcage.png",
+      "theme": "skull"
     },
     "rock": {
       "box": [
@@ -421,6 +564,19 @@
       ],
       "source": "prop_set_all_v1.png"
     },
+    "rock_floating": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 34.0,
+      "foot": [
+        34.4,
+        67.0
+      ],
+      "source": "themes/beholder/rock_floating.png",
+      "theme": "beholder"
+    },
     "rock_small": {
       "box": [
         1112,
@@ -435,18 +591,31 @@
       ],
       "source": "prop_set_all_v1.png"
     },
-    "rune_stone": {
+    "rubble_heap": {
       "cells": [
         1,
         1
       ],
-      "draw_height": 44.0,
+      "draw_height": 17.0,
       "foot": [
-        26.6,
-        87.0
+        30.1,
+        34.0
       ],
-      "source": "draw_theme_props.py",
-      "theme": "beholder"
+      "source": "themes/skull/rubble_heap.png",
+      "theme": "skull"
+    },
+    "rubble_small": {
+      "cells": [
+        0,
+        0
+      ],
+      "draw_height": 9.0,
+      "foot": [
+        15.2,
+        18.0
+      ],
+      "source": "themes/skull/rubble_heap.png",
+      "theme": "skull"
     },
     "sign": {
       "box": [
@@ -462,30 +631,30 @@
       ],
       "source": "prop_set_all_v1.png"
     },
-    "skull_pile": {
+    "sign_slime": {
       "cells": [
         1,
         1
       ],
-      "draw_height": 22.0,
+      "draw_height": 28.0,
       "foot": [
-        28.5,
-        42.0
+        28.2,
+        56.0
       ],
-      "source": "draw_theme_props.py",
-      "theme": "skull"
+      "source": "themes/slime/sign_slime.png",
+      "theme": "slime"
     },
-    "slime_mound": {
+    "slime_puddle": {
       "cells": [
-        1,
-        1
+        0,
+        0
       ],
-      "draw_height": 18.0,
+      "draw_height": 12.0,
       "foot": [
-        29.0,
-        35.0
+        30.8,
+        24.0
       ],
-      "source": "draw_theme_props.py",
+      "source": "themes/slime/slime_puddle.png",
       "theme": "slime"
     },
     "stump": {
@@ -502,56 +671,95 @@
       ],
       "source": "prop_set_all_v1.png"
     },
-    "tomb": {
+    "stump_slime": {
       "cells": [
-        3,
-        2
+        1,
+        1
       ],
-      "draw_height": 40.0,
+      "draw_height": 24.0,
       "foot": [
-        56.0,
-        74.0
+        24.6,
+        48.0
       ],
-      "source": "draw_theme_props.py",
+      "source": "themes/slime/stump_slime.png",
+      "theme": "slime"
+    },
+    "tree_dead_hollow": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 52.0,
+      "foot": [
+        34.8,
+        104.0
+      ],
+      "source": "themes/skull/tree_dead_hollow.png",
       "theme": "skull"
     },
-    "tree_arcane_1": {
-      "cells": [
-        2,
-        1
-      ],
-      "draw_height": 58.0,
-      "foot": [
-        51.5,
-        113.0
-      ],
-      "source": "draw_theme_props.py",
-      "theme": "beholder"
-    },
-    "tree_arcane_2": {
-      "cells": [
-        2,
-        1
-      ],
-      "draw_height": 58.0,
-      "foot": [
-        51.8,
-        114.0
-      ],
-      "source": "draw_theme_props.py",
-      "theme": "beholder"
-    },
-    "tree_arcane_3": {
+    "tree_dead_moss": {
       "cells": [
         2,
         1
       ],
       "draw_height": 56.0,
       "foot": [
-        51.8,
-        113.0
+        50.4,
+        112.0
       ],
-      "source": "draw_theme_props.py",
+      "source": "themes/skull/tree_dead_moss.png",
+      "theme": "skull"
+    },
+    "tree_dead_tall": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 60.0,
+      "foot": [
+        52.0,
+        120.0
+      ],
+      "source": "themes/skull/tree_dead_tall.png",
+      "theme": "skull"
+    },
+    "tree_mangrove": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 56.0,
+      "foot": [
+        47.2,
+        112.0
+      ],
+      "source": "themes/slime/tree_mangrove.png",
+      "theme": "slime"
+    },
+    "tree_orbs": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        37.7,
+        116.0
+      ],
+      "source": "themes/beholder/tree_orbs.png",
+      "theme": "beholder"
+    },
+    "tree_pink_spiral": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        48.2,
+        116.0
+      ],
+      "source": "themes/beholder/tree_pink_spiral.png",
       "theme": "beholder"
     },
     "tree_round_1": {
@@ -596,17 +804,43 @@
       ],
       "source": "prop_set_all_v1.png"
     },
-    "tree_slime": {
+    "tree_slime_drip": {
       "cells": [
         2,
         1
       ],
       "draw_height": 58.0,
       "foot": [
-        51.5,
-        113.0
+        49.2,
+        116.0
       ],
-      "source": "draw_theme_props.py",
+      "source": "themes/slime/tree_slime_drip.png",
+      "theme": "slime"
+    },
+    "tree_violet": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        49.9,
+        116.0
+      ],
+      "source": "themes/beholder/tree_violet.png",
+      "theme": "beholder"
+    },
+    "tree_willow": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        52.6,
+        116.0
+      ],
+      "source": "themes/slime/tree_willow.png",
       "theme": "slime"
     },
     "tree_young": {

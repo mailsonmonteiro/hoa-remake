@@ -5,7 +5,7 @@
 use crate::map::*;
 use crate::rng::Rng;
 use crate::stages::{StageMap, Theme};
-use macroquad::prelude::{Vec2, vec2};
+use macroquad::prelude::{Image, ImageFormat, Vec2, vec2};
 
 /// Size of the painted picture. It is drawn at 800 x 640.
 pub const W: usize = 1120;
@@ -57,7 +57,7 @@ struct Palette {
 const SLIME: Palette = Palette {
     ground: [hex(0x5fa52f), hex(0x6fb435), hex(0x82c243)],
     under: hex(0x3c7a30),
-    dark: [hex(0x47862f), hex(0x5a7d33)],
+    dark: [hex(0x56702c), hex(0x687433)],
     path: [hex(0xc9b26a), hex(0xeddc98), hex(0xfaf0b8)],
     verge: hex(0x4b9428),
     shore: [hex(0xc8ae6c), hex(0xf0dfa2)],
@@ -72,8 +72,8 @@ const SLIME: Palette = Palette {
 const SKULL: Palette = Palette {
     ground: [hex(0x6b7355), hex(0x7b8463), hex(0x8b9371)],
     under: hex(0x474e3f),
-    dark: [hex(0x8d8a76), hex(0xa39e88)],
-    path: [hex(0x9a8a4f), hex(0xc4b671), hex(0xd8cd8c)],
+    dark: [hex(0x5f5b4c), hex(0x716c5a)],
+    path: [hex(0x77725a), hex(0xa39e86), hex(0xb8b39b)],
     verge: hex(0x585e45),
     shore: [hex(0x5a5642), hex(0x7d775b)],
     water: [hex(0x2d4a50), hex(0x3a5f62), hex(0x54807b), hex(0xb9d6c6)],
@@ -98,6 +98,67 @@ const BEHOLDER: Palette = Palette {
     tuft: [hex(0xc7a6ee), hex(0x4f3b7d)],
     bit: hex(0xa9f0f2),
 };
+
+// ------------------------------------------------------------- textures
+
+/// The detail of a painted texture, around 1, repeating (see
+/// tools/import_themes.py). Empty: no texture for that material.
+struct Tile {
+    w: usize,
+    h: usize,
+    px: Vec<Rgb>,
+}
+
+impl Tile {
+    fn new(png: &[u8]) -> Tile {
+        let img = Image::from_file_with_format(png, Some(ImageFormat::Png)).unwrap_or_else(|_| Image::empty());
+        let px = img.bytes.chunks_exact(4).map(|c| [c[0] as f32 / 128.0, c[1] as f32 / 128.0, c[2] as f32 / 128.0]).collect();
+        Tile { w: img.width as usize, h: img.height as usize, px }
+    }
+
+    /// `c` with the detail at pixel (x, y) of the picture being painted.
+    fn on(&self, c: Rgb, x: usize, y: usize) -> Rgb {
+        if self.px.is_empty() {
+            return c;
+        }
+        let t = self.px[(y % self.h) * self.w + x % self.w];
+        [c[0] * t[0], c[1] * t[1], c[2] * t[2]]
+    }
+}
+
+struct Tiles {
+    ground: Tile,
+    dark: Tile,
+    path: Tile,
+    water: Tile,
+    pool: Tile,
+}
+
+impl Tiles {
+    fn of(theme: Theme) -> Tiles {
+        macro_rules! t {
+            ($name:literal) => {
+                Tile::new(include_bytes!(concat!("../assets/ground/", $name, ".png")))
+            };
+        }
+        let none = || Tile { w: 0, h: 0, px: Vec::new() };
+        match theme {
+            Theme::Slime => {
+                Tiles { ground: t!("slime_ground"), dark: t!("slime_dark"), path: t!("slime_path"), water: none(), pool: t!("slime_pool") }
+            }
+            Theme::Skull => {
+                Tiles { ground: t!("skull_ground"), dark: t!("skull_dark"), path: t!("skull_path"), water: t!("skull_water"), pool: none() }
+            }
+            Theme::Beholder => Tiles {
+                ground: t!("beholder_ground"),
+                dark: t!("beholder_dark"),
+                path: t!("beholder_path"),
+                water: t!("beholder_water"),
+                pool: none(),
+            },
+        }
+    }
+}
 
 // ---------------------------------------------------------------- noise
 
@@ -305,6 +366,7 @@ pub fn paint(map: &StageMap) -> Vec<u8> {
     };
     let seed = map.id.bytes().fold(7u64, |s, b| s.wrapping_mul(31).wrapping_add(b as u64));
     let (n1, n2) = (Noise::new(seed), Noise::new(seed ^ 0xBEEF));
+    let tiles = Tiles::of(theme);
 
     let liquid = |cx: i32, cy: i32, want: u8| match map.letter(cx, cy) {
         l @ (b'w' | b'o') => l == want,
@@ -335,12 +397,12 @@ pub fn paint(map: &StageMap) -> Vec<u8> {
             c = mix(c, pal.ground[2], ramp(0.1, 1.0, big + b * 0.35) * 0.8);
             let blot = n2.at(p.x * 1.7, p.y * 1.7 + 40.0);
             c = mix(c, pal.under, ramp(0.45, 1.1, blot) * 0.22);
-            c = lit(c, 1.0 + fine * 0.045);
+            c = tiles.ground.on(lit(c, 1.0 + fine * 0.03), x, y);
 
             let sd = dark.at(q) + b * 7.0;
             if sd > -12.0 {
                 let d = mix(pal.dark[0], pal.dark[1], ramp(-0.4, 0.7, a + fine * 0.4));
-                c = mix(c, lit(d, 1.0 + fine * 0.06), ramp(-12.0, 9.0, sd) * 0.9);
+                c = mix(c, tiles.dark.on(lit(d, 1.0 + fine * 0.03), x, y), ramp(-12.0, 9.0, sd) * 0.92);
             }
             // Shade under the woods and toward the borders of the map.
             let shade = ramp(-34.0, 14.0, woods.at(q) + a * 12.0);
@@ -354,10 +416,7 @@ pub fn paint(map: &StageMap) -> Vec<u8> {
                 c = mix(c, pal.verge, ramp(-13.0, -3.0, sp) * 0.75);
                 let mut r = mix(pal.path[0], pal.path[1], ramp(0.0, 6.0, sp));
                 r = mix(r, pal.path[2], ramp(5.0, 15.0, sp + b * 5.0) * 0.8);
-                r = lit(r, 1.0 + fine * 0.05);
-                if theme == Theme::Beholder {
-                    r = lit(r, slabs(p, a));
-                }
+                r = tiles.path.on(lit(r, 1.0 + fine * 0.03), x, y);
                 c = mix(c, r, ramp(-0.7, 0.7, sp));
             }
 
@@ -403,6 +462,7 @@ pub fn paint(map: &StageMap) -> Vec<u8> {
                 if sw > -1.0 {
                     let mut r = mix(pal.water[2], pal.water[1], ramp(1.0, 9.0, sw));
                     r = mix(r, pal.water[0], ramp(9.0, 26.0, sw + a * 6.0));
+                    r = tiles.water.on(r, x, y);
                     // Ripples follow the shore, broken up by the noise.
                     let wave = (sw * 0.62 + a * 5.0).sin();
                     r = mix(r, pal.water[2], ramp(0.90, 1.0, wave) * ramp(0.1, 0.5, b) * 0.55);
@@ -425,6 +485,7 @@ pub fn paint(map: &StageMap) -> Vec<u8> {
                 c = mix(c, glow, ramp(-14.0, 0.0, so + ragged) * strong);
                 if so > -1.0 {
                     let mut r = mix(pal.pool[2], pal.pool[1], ramp(0.0, 14.0, so + a * 5.0));
+                    r = tiles.pool.on(r, x, y);
                     match theme {
                         Theme::Beholder => {
                             r = mix(r, hex(0x5b2f9a), ramp(0.2, 1.1, a - b * 0.5) * 0.55);
@@ -461,15 +522,6 @@ pub fn paint(map: &StageMap) -> Vec<u8> {
         out.push(255);
     }
     out
-}
-
-/// Flat stones of a road: darker joints on a loose grid.
-fn slabs(p: Vec2, wobble: f32) -> f32 {
-    let q = p + vec2(wobble, -wobble) * 3.0;
-    let row = (q.y / 11.0).floor();
-    let (fx, fy) = (((q.x + (row as i32 & 1) as f32 * 8.0) / 16.0).fract().abs(), (q.y / 11.0).fract().abs());
-    let joint = (fx.min(1.0 - fx) * 16.0).min(fy.min(1.0 - fy) * 11.0);
-    0.86 + 0.14 * ramp(0.2, 1.6, joint)
 }
 
 fn bricks(p: Vec2, w: f32, h: f32) -> f32 {

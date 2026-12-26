@@ -22,9 +22,8 @@ static WELL_PNG: &[u8] = include_bytes!("../assets/well.png");
 fn sway_of(name: &str) -> f32 {
     match name.split('_').next().unwrap_or("") {
         "tree" | "apple" => 0.035,
-        "bush" | "eye" => 0.045,
+        "bush" | "plant" => 0.045,
         "reeds" => 0.07,
-        "mushroom" | "bare" => 0.012,
         _ => 0.0,
     }
 }

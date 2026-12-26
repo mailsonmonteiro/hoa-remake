@@ -414,7 +414,9 @@ fn bot_runs() {
     assert!((30..=150).contains(&wins), "a sensible bot should win some runs and lose some: {wins}/200");
     let (lucky, _) = bot_table(Style::Random, FULL, 80);
     let (miser, _) = bot_table(Style::Miser, FULL, 40);
-    assert!(lucky < 16 && miser < 4, "choices should matter: random {lucky}/80, miser {miser}/40");
+    // Out of 100 runs each. A careful bot wins twice as often as a random one.
+    let (wins, lucky, miser) = (wins / 2, lucky * 100 / 80, miser * 100 / 40);
+    assert!(lucky < 34 && lucky + 15 < wins && miser < 10, "choices should matter: careful {wins}%, random {lucky}%, miser {miser}%");
 }
 
 /// The bot plays runs on the original map, but with one other land for the

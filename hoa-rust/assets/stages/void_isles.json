@@ -50,18 +50,20 @@
   ],
   "blocked": [],
   "props": [
-    {"kind": "tree_arcane_1", "x": 60, "y": 90, "blocks": true},
-    {"kind": "floating_rock", "x": 300, "y": 90},
-    {"kind": "floating_rock", "x": 520, "y": 90, "flip": true, "scale": 0.8},
-    {"kind": "crystal_small", "x": 150, "y": 95, "blocks": true},
-    {"kind": "tree_arcane_3", "x": 740, "y": 100, "blocks": true},
-    {"kind": "eye_plant_2", "x": 640, "y": 110, "blocks": true},
-    {"kind": "crystal_small", "x": 330, "y": 200, "blocks": true},
-    {"kind": "crystal_pink", "x": 490, "y": 200, "blocks": true},
-    {"kind": "rune_stone", "x": 490, "y": 330, "blocks": true},
-    {"kind": "crystal_blue", "x": 600, "y": 440, "blocks": true},
-    {"kind": "eye_plant_1", "x": 190, "y": 470, "blocks": true},
-    {"kind": "tree_arcane_2", "x": 60, "y": 480, "blocks": true},
-    {"kind": "tree_arcane_1", "x": 740, "y": 480, "blocks": true}
+    {"kind": "tree_violet", "x": 60, "y": 90, "blocks": true},
+    {"kind": "rock_floating", "x": 300, "y": 90},
+    {"kind": "rock_floating", "x": 520, "y": 90, "flip": true, "scale": 0.8},
+    {"kind": "crystals_cyan_small", "x": 150, "y": 95, "blocks": true},
+    {"kind": "tree_orbs", "x": 740, "y": 100, "blocks": true},
+    {"kind": "plant_eye_buds", "x": 640, "y": 110, "blocks": true},
+    {"kind": "crystals_cyan_small", "x": 330, "y": 200, "blocks": true},
+    {"kind": "crystals_violet", "x": 490, "y": 200, "blocks": true},
+    {"kind": "arch_broken", "x": 400, "y": 205, "blocks": true},
+    {"kind": "obelisk_rune", "x": 490, "y": 330, "blocks": true},
+    {"kind": "crystals_cyan", "x": 600, "y": 440, "blocks": true},
+    {"kind": "plant_eye_flower", "x": 190, "y": 470, "blocks": true},
+    {"kind": "tree_pink_spiral", "x": 60, "y": 480, "blocks": true},
+    {"kind": "tree_violet", "x": 740, "y": 480, "blocks": true},
+    {"kind": "arch_pillar", "x": 640, "y": 480, "blocks": true}
   ]
 }
