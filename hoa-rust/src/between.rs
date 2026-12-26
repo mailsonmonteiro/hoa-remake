@@ -17,8 +17,8 @@ const NO: Color = Color::new(0.9, 0.5, 0.4, 1.0);
 /// What a screen wants to say in the toast line.
 pub type Say = Option<String>;
 
-pub fn frame(run: &mut Run, obstacles: &[Obstacle], mouse: Vec2, click: bool, time: f32) -> Say {
-    draw_map(obstacles, time);
+pub fn frame(run: &mut Run, mouse: Vec2, click: bool, time: f32) -> Say {
+    draw_map();
     draw_rectangle(0.0, FIELD_H, VIEW_W, VIEW_H - FIELD_H, WOOD_DARK);
     if run.phase != Phase::Stops {
         draw_rectangle(0.0, 0.0, VIEW_W, FIELD_H, DIM);
@@ -313,30 +313,73 @@ fn boss_artifact(run: &mut Run, mouse: Vec2, click: bool) -> Say {
 
 // ------------------------------------------------------- boxes on the map
 
-/// Where the box of each checkpoint sits, chosen so no two overlap.
-const BOXES: [(f32, f32); 6] = [(46.0, 226.0), (384.0, 366.0), (578.0, 342.0), (142.0, 366.0), (578.0, 180.0), (518.0, 34.0)];
 const BOX_W: f32 = 176.0;
 const BOX_H: f32 = 134.0;
 
+/// Where the box of each entrance sits: close to it, with room for the arrow,
+/// and never over another box or what you carry (top left).
+pub fn place_boxes(spots: &[Vec2], size: Vec2) -> Vec<Rect> {
+    let taken = Rect::new(0.0, 0.0, 330.0, 50.0);
+    let mut out: Vec<Rect> = Vec::new();
+    for s in spots {
+        let mut best = (f32::MAX, Rect::new(312.0, 190.0, size.x, size.y));
+        for gy in 0..24 {
+            for gx in 0..38 {
+                let r = Rect::new(10.0 + gx as f32 * 16.0, 34.0 + gy as f32 * 16.0, size.x, size.y);
+                let wide = Rect::new(r.x - 14.0, r.y - 14.0, r.w + 28.0, r.h + 28.0);
+                if r.x + r.w > VIEW_W - 10.0 || r.y + r.h > FIELD_H - 28.0 || r.overlaps(&taken) {
+                    continue;
+                }
+                if out.iter().any(|o| o.overlaps(&wide)) {
+                    continue;
+                }
+                let c = vec2(r.x + r.w / 2.0, r.y + r.h / 2.0);
+                let near = vec2(s.x.clamp(r.x, r.x + r.w), s.y.clamp(r.y, r.y + r.h));
+                let arrow = near.distance(edge_tip(*s));
+                // Boxes keep off the other entrances' arrows too.
+                let crowd: f32 = spots.iter().filter(|o| *o != s).map(|o| (150.0 - c.distance(*o)).max(0.0)).sum();
+                let cost = (arrow - 44.0).abs() + c.distance(*s) * 0.2 + crowd;
+                if cost < best.0 {
+                    best = (cost, r);
+                }
+            }
+        }
+        out.push(best.1);
+    }
+    out
+}
+
+/// Entrances sit just inside the map; arrows point past them, at the edge.
+fn edge_tip(p: Vec2) -> Vec2 {
+    let (l, r, t, b) = (p.x, VIEW_W - p.x, p.y, FIELD_H - p.y);
+    let m = l.min(r).min(t).min(b);
+    if m > 60.0 {
+        p
+    } else if m == l {
+        vec2(8.0, p.y)
+    } else if m == r {
+        vec2(VIEW_W - 10.0, p.y)
+    } else if m == t {
+        vec2(p.x, 8.0)
+    } else {
+        vec2(p.x, FIELD_H - 7.0)
+    }
+}
+
 fn stops(run: &mut Run, mouse: Vec2, click: bool, time: f32) -> Say {
-    draw_spawn_marks(time);
+    draw_spawn_marks(&run.land.spawns, time);
     let mut go = None;
     let mut told = None;
-    let spots = spawn_points();
+    let spots: Vec<Vec2> = run.routes.iter().map(|r| run.land.spawns[r.checkpoint]).collect();
+    let boxes = place_boxes(&spots, vec2(BOX_W, BOX_H));
     for (i, route) in run.routes.iter().enumerate() {
-        let (x, y) = BOXES[route.checkpoint];
-        let r = Rect::new(x, y, BOX_W, BOX_H);
+        let r = boxes[i];
         let hover = r.contains(mouse);
         // The arrow to where the monsters came from.
         let c = vec2(r.x + r.w / 2.0, r.y + r.h / 2.0);
-        let to = spots[route.checkpoint];
+        let to = spots[i];
         // Checkpoints sit just inside the map; point past them, at the edge.
-        let tip = match route.checkpoint {
-            0 => vec2(8.0, to.y),
-            2 | 4 => vec2(VIEW_W - 10.0, to.y),
-            5 => vec2(to.x, 8.0),
-            _ => vec2(to.x, FIELD_H - 7.0),
-        };
+        let tip = edge_tip(to);
         let d = (tip - c).normalize_or_zero();
         let side = vec2(-d.y, d.x);
         let bob = d * (time * 3.0).sin() * 2.0;
@@ -375,7 +418,7 @@ fn stops(run: &mut Run, mouse: Vec2, click: bool, time: f32) -> Say {
 
     crystals(run, 28.0, 592.0);
     let boss = boss_of(run.stage).map(|b| format!(", the {}", b.name())).unwrap_or_default();
-    text_c(&format!("Where to? Next is stage {} of {}{boss}", run.stage + 1, run.stages()), 480.0, 574.0, 21.0, PARCHMENT);
+    text_c(&format!("Where to? Next is stage {} of {}: {}{boss}", run.stage + 1, run.stages(), run.maps[run.stage].name), 480.0, 574.0, 21.0, PARCHMENT);
     let line = told.unwrap_or("You meet everyone in the box you pick. More skulls, heavier monsters.".into());
     text_c(&line, 480.0, 598.0, 15.0, SOFT);
     if let Some(i) = go {

@@ -5,6 +5,7 @@ use crate::battle::{Outcome, UnitKind};
 use crate::data::*;
 use crate::progression::*;
 use crate::run::{Phase, Run};
+use crate::stages;
 use crate::{App, Screen};
 use macroquad::prelude::*;
 
@@ -14,6 +15,70 @@ pub const NAMES: [&str; 31] = [
     "maiden", "prize", "prize_rune", "boss_artifact", "maiden_later", "stops_a", "stops_b", "trainer", "centaur", "mage",
     "dealer", "witch", "path_a", "path_b", "oldlady", "boss3", "boss6", "boss9", "results",
 ];
+
+/// The pictures to take: all of NAMES, or those named in $HOA_SHOT, separated
+/// by commas. Also "land_<id>", a stage's land, and "fight_<id>", a fight on it.
+pub fn names() -> Vec<String> {
+    match std::env::var("HOA_SHOT") {
+        Ok(v) => v.split(',').map(str::to_string).collect(),
+        _ => NAMES.iter().map(|n| n.to_string()).collect(),
+    }
+}
+
+/// The land `id` in a stage it is made for, with heroes in a fight or not.
+fn land(app: &mut App, id: &str, fight: bool) {
+    let map = stages::all().iter().find(|m| m.id == id).expect("a stage id");
+    let mut run = Run::on(77, vec![map; 9]);
+    for k in [CardKind::Archer, CardKind::Mage, CardKind::Warrior, CardKind::Archer, CardKind::Mage] {
+        run.deck.push(Card::new(k));
+    }
+    skip_to_stage(&mut run, map.theme as usize * 3 + 2);
+    app.paused = false;
+    let b = run.battle.as_mut().unwrap();
+    b.start();
+    if fight {
+        b.arcana = 3000;
+        let kinds = [CardKind::Warrior, CardKind::Archer, CardKind::Mage, CardKind::Warrior, CardKind::Archer, CardKind::Mage];
+        let hand = std::mem::take(&mut b.hand);
+        for (i, k) in kinds.into_iter().enumerate() {
+            b.hand = vec![Card::new(k)];
+            for t in 0..40 {
+                let a = (i * 60 + t * 37) as f32 * std::f32::consts::PI / 180.0;
+                let r = 72.0 + (t / 6) as f32 * 8.0;
+                if b.play_card(0, map.wells[0] + vec2(a.cos() * r, a.sin() * r * 0.75)).is_ok() {
+                    break;
+                }
+            }
+            if i % 3 == 1 {
+                b.units.last_mut().unwrap().evolve();
+            }
+        }
+        b.hand = vec![Card::new(CardKind::Cleric)];
+        let _ = b.play_card(0, map.wells[1]);
+        b.hand = hand;
+        b.arcana = 140;
+        for u in b.units.iter_mut() {
+            u.max_hp = 9000.0;
+            u.hp = 9000.0;
+            u.dmg *= 0.3;
+        }
+        b.start();
+        // Until the boss is well inside the land.
+        let mut guard = 0;
+        while guard < 60 * 600 {
+            guard += 1;
+            b.update(1.0 / 60.0);
+            if b.enemies.iter().any(|e| e.kind.is_boss() && e.travelled > 170.0) {
+                break;
+            }
+        }
+        for (i, u) in b.units.iter_mut().enumerate() {
+            u.max_hp = 200.0;
+            u.hp = 200.0 - (i * 23 % 90) as f32;
+        }
+    }
+    app.run = Some(run);
+}
 
 fn win(run: &mut Run) {
     run.battle.as_mut().unwrap().outcome = Some(Outcome::Won);
@@ -144,11 +209,17 @@ fn evolved(run: &mut Run, step: usize) {
 }
 
 pub fn setup(app: &mut App, name: &str) {
-    let mut run = Run::new(4242);
+    let mut run = Run::on(4242, vec![stages::first(); 9]);
     app.screen = Screen::Play;
     app.paused = !name.starts_with("evolved_");
     app.selected_card = None;
     app.selected_hero = None;
+    if let Some(id) = name.strip_prefix("land_") {
+        return land(app, id, false);
+    }
+    if let Some(id) = name.strip_prefix("fight_") {
+        return land(app, id, true);
+    }
     match name {
         "maiden" => {}
         "prize" => {
@@ -189,7 +260,7 @@ pub fn setup(app: &mut App, name: &str) {
             if name == "stops_b" {
                 // A real roll: the first one with boxes of 1, 2 and 3.
                 for seed in 1.. {
-                    run = Run::new(seed);
+                    run = Run::on(seed, vec![stages::first(); 9]);
                     skip_to_stage(&mut run, 4);
                     win(&mut run);
                     run.skip_prize();

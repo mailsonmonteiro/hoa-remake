@@ -28,6 +28,45 @@
       ],
       "source": "prop_set_all_v1.png"
     },
+    "bare_tree_1": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        45.1,
+        116.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "skull"
+    },
+    "bare_tree_2": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 54.0,
+      "foot": [
+        40.8,
+        108.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "skull"
+    },
+    "bones": {
+      "cells": [
+        0,
+        0
+      ],
+      "draw_height": 12.0,
+      "foot": [
+        21.8,
+        23.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "skull"
+    },
     "boulder_1": {
       "box": [
         244,
@@ -130,6 +169,84 @@
       ],
       "source": "prop_set_all_v1.png"
     },
+    "crystal_blue": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 44.0,
+      "foot": [
+        39.5,
+        85.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "beholder"
+    },
+    "crystal_pink": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 42.0,
+      "foot": [
+        37.5,
+        81.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "beholder"
+    },
+    "crystal_small": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 18.0,
+      "foot": [
+        21.4,
+        36.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "beholder"
+    },
+    "eye_plant_1": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 38.0,
+      "foot": [
+        31.4,
+        76.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "beholder"
+    },
+    "eye_plant_2": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 32.0,
+      "foot": [
+        34.3,
+        64.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "beholder"
+    },
+    "floating_rock": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 40.0,
+      "foot": [
+        35.9,
+        62.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "beholder"
+    },
     "flower_patch": {
       "box": [
         276,
@@ -158,6 +275,58 @@
       ],
       "source": "prop_set_all_v1.png"
     },
+    "grave_broken": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 23.0,
+      "foot": [
+        20.3,
+        45.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "skull"
+    },
+    "grave_cross": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 27.0,
+      "foot": [
+        22.2,
+        53.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "skull"
+    },
+    "grave_stone": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 25.0,
+      "foot": [
+        20.5,
+        49.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "skull"
+    },
+    "lamp": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 50.0,
+      "foot": [
+        21.0,
+        98.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "skull"
+    },
     "log": {
       "box": [
         24,
@@ -171,6 +340,58 @@
         34.0
       ],
       "source": "prop_set_all_v1.png"
+    },
+    "mushroom_red": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 26.0,
+      "foot": [
+        29.8,
+        50.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "slime"
+    },
+    "mushroom_slime": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 22.0,
+      "foot": [
+        25.4,
+        42.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "slime"
+    },
+    "obelisk": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 62.0,
+      "foot": [
+        31.5,
+        118.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "skull"
+    },
+    "reeds": {
+      "cells": [
+        0,
+        0
+      ],
+      "draw_height": 28.0,
+      "foot": [
+        22.0,
+        55.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "slime"
     },
     "rock": {
       "box": [
@@ -214,6 +435,19 @@
       ],
       "source": "prop_set_all_v1.png"
     },
+    "rune_stone": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 44.0,
+      "foot": [
+        26.6,
+        87.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "beholder"
+    },
     "sign": {
       "box": [
         476,
@@ -228,6 +462,32 @@
       ],
       "source": "prop_set_all_v1.png"
     },
+    "skull_pile": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 22.0,
+      "foot": [
+        28.5,
+        42.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "skull"
+    },
+    "slime_mound": {
+      "cells": [
+        1,
+        1
+      ],
+      "draw_height": 18.0,
+      "foot": [
+        29.0,
+        35.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "slime"
+    },
     "stump": {
       "box": [
         248,
@@ -241,6 +501,58 @@
         34.0
       ],
       "source": "prop_set_all_v1.png"
+    },
+    "tomb": {
+      "cells": [
+        3,
+        2
+      ],
+      "draw_height": 40.0,
+      "foot": [
+        56.0,
+        74.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "skull"
+    },
+    "tree_arcane_1": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        51.5,
+        113.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "beholder"
+    },
+    "tree_arcane_2": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        51.8,
+        114.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "beholder"
+    },
+    "tree_arcane_3": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 56.0,
+      "foot": [
+        51.8,
+        113.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "beholder"
     },
     "tree_round_1": {
       "box": [
@@ -283,6 +595,19 @@
         113.0
       ],
       "source": "prop_set_all_v1.png"
+    },
+    "tree_slime": {
+      "cells": [
+        2,
+        1
+      ],
+      "draw_height": 58.0,
+      "foot": [
+        51.5,
+        113.0
+      ],
+      "source": "draw_theme_props.py",
+      "theme": "slime"
     },
     "tree_young": {
       "box": [

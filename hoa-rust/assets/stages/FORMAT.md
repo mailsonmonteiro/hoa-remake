@@ -98,6 +98,7 @@ h rows. Cells outside the map don't count.
 The game page takes a stage file without a new build:
 - drop the `.json` on the game, or
 - from a script on the page: `window.hoaPlayStage(text)`. It returns `""` when
-  the run starts, or the reason why the file was refused.
+  the run starts, or the reason why the file was refused. Called before the
+  game has loaded, it returns a promise of the same.
 
 It starts a normal run of 9 stages where every stage uses that map.

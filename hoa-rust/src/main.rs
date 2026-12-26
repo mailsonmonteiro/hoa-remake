@@ -11,14 +11,19 @@ mod npc_art;
 mod npc_pics;
 mod npc_table;
 mod progression;
+mod prop_art;
 mod rng;
 mod run;
 mod scenery;
 mod sound_ui;
 mod sprites;
+mod stage_file;
+mod stages;
 #[cfg(all(feature = "shots", not(target_arch = "wasm32")))]
 mod shots;
+mod ground;
 mod hero_sheets;
+mod json;
 mod monster_sheets;
 mod monsters;
 mod waves_table;
@@ -80,9 +85,18 @@ impl App {
         }
     }
 
+    /// The land to show: the run's, or the original map before one.
+    fn land(&self) -> &'static stages::StageMap {
+        self.run.as_ref().map(|r| r.land).unwrap_or(stages::first())
+    }
+
     fn new_run(&mut self) {
         let seed = (miniquad::date::now() * 1000.0) as u64;
-        self.run = Some(Run::new(seed));
+        self.play(Run::new(seed));
+    }
+
+    fn play(&mut self, run: Run) {
+        self.run = Some(run);
         self.screen = Screen::Play;
         self.selected_card = None;
         self.selected_hero = None;
@@ -196,23 +210,22 @@ async fn main() {
     let mut app = App::new();
     let mut sound = audio::Player::new((miniquad::date::now() * 1000.0) as u64);
     let mut sound_ui = sound_ui::SoundUi::default();
-    let obstacles = obstacles();
     #[cfg(all(feature = "shots", not(target_arch = "wasm32")))]
-    let mut shot = (0usize, 0u32);
+    let (names, mut shot) = (shots::names(), (0usize, 0u32));
 
     loop {
         #[cfg(all(feature = "shots", not(target_arch = "wasm32")))]
         {
             if shot.1 == 12 {
                 let dir = std::env::var("HOA_SHOTS").unwrap_or("/tmp".into());
-                target.texture.get_texture_data().export_png(&format!("{dir}/{}.png", shots::NAMES[shot.0]));
+                target.texture.get_texture_data().export_png(&format!("{dir}/{}.png", &names[shot.0]));
                 shot = (shot.0 + 1, 0);
-                if shot.0 == shots::NAMES.len() {
+                if shot.0 == names.len() {
                     return;
                 }
             }
             if shot.1 == 0 {
-                shots::setup(&mut app, shots::NAMES[shot.0]);
+                shots::setup(&mut app, &names[shot.0]);
             }
             shot.1 += 1;
         }
@@ -227,7 +240,16 @@ async fn main() {
         let click = if audio::Player::has_sound() { sound_ui.input(&mut sound, in_battle, mouse, click) } else { click };
         let dt = get_frame_time().min(1.0 / 20.0);
         app.time += dt;
-        ambient::tick(&obstacles, dt);
+        match stage_file::waiting() {
+            Some(Ok(map)) => {
+                app.play(Run::on((miniquad::date::now() * 1000.0) as u64, vec![map; STAGES.len()]));
+                app.toast = Some((format!("Every stage is {}", map.name), 3.0));
+            }
+            Some(Err(why)) => app.toast = Some((why, 6.0)),
+            None => {}
+        }
+        ambient::set_land(app.land());
+        ambient::tick(dt);
         if is_key_pressed(KeyCode::M) {
             let on = ambient::toggle();
             app.toast = Some((format!("Map motion {}", if on { "on" } else { "off" }), 1.5));
@@ -237,9 +259,9 @@ async fn main() {
         clear_background(BLACK);
 
         match app.screen {
-            Screen::Title => title_screen(&mut app, &obstacles, mouse, click),
-            Screen::Play => play_screen(&mut app, &obstacles, mouse, click, rclick, dt),
-            Screen::Results => results_screen(&mut app, &obstacles, mouse, click),
+            Screen::Title => title_screen(&mut app, mouse, click),
+            Screen::Play => play_screen(&mut app, mouse, click, rclick, dt),
+            Screen::Results => results_screen(&mut app, mouse, click),
         }
         if audio::Player::has_sound() {
             sound_ui.draw(sound.settings, in_battle, mouse);
@@ -278,8 +300,8 @@ async fn main() {
 
 // ------------------------------------------------------------------ title
 
-fn title_screen(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: bool) {
-    draw_map(obstacles, app.time);
+fn title_screen(app: &mut App, mouse: Vec2, click: bool) {
+    draw_map();
     draw_rectangle(0.0, 0.0, VIEW_W, VIEW_H, Color::new(0.03, 0.06, 0.12, 0.55));
     draw_rectangle(0.0, FIELD_H, VIEW_W, VIEW_H - FIELD_H, WOOD_DARK);
     text_outline("heroes of", 400.0, 120.0, 40.0, Color::new(0.85, 0.94, 1.0, 1.0));
@@ -314,8 +336,8 @@ fn title_screen(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: bool)
 
 // ---------------------------------------------------------------- results
 
-fn results_screen(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: bool) {
-    draw_map(obstacles, app.time);
+fn results_screen(app: &mut App, mouse: Vec2, click: bool) {
+    draw_map();
     draw_rectangle(0.0, FIELD_H, VIEW_W, VIEW_H - FIELD_H, WOOD_DARK);
     let Some(run) = app.run.as_ref() else {
         app.screen = Screen::Title;
@@ -349,7 +371,7 @@ fn results_screen(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: boo
 
 // ------------------------------------------------------------------- play
 
-fn play_screen(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: bool, rclick: bool, dt: f32) {
+fn play_screen(app: &mut App, mouse: Vec2, click: bool, rclick: bool, dt: f32) {
     let Some(run) = app.run.as_mut() else { return };
     // A new screen ignores clicks for a moment, so a double click on a prize
     // doesn't also pick a box on the map.
@@ -360,7 +382,7 @@ fn play_screen(app: &mut App, obstacles: &[Obstacle], mouse: Vec2, click: bool, 
     let click = click && !fresh;
     if run.phase == Phase::Battle {
         battle_frame(app, mouse, click, rclick, dt);
-    } else if let Some(say) = between::frame(run, obstacles, mouse, click, app.time) {
+    } else if let Some(say) = between::frame(run, mouse, click, app.time) {
         app.toast = Some((say, 2.0));
     }
 }
@@ -405,7 +427,7 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
 
     // ---- draw world: ground, wells, then props and actors by where their feet are
     ambient::draw_ground();
-    draw_spawn_marks(app.time);
+    draw_spawn_marks(&b.map.spawns, app.time);
     let cleric_selected = app.selected_card.map(|i| b.hand[i].kind == CardKind::Cleric).unwrap_or(false);
     for (i, r) in b.rings.iter().enumerate() {
         let occupied = b.ring_occupied(i);
@@ -455,7 +477,9 @@ fn battle_frame(app: &mut App, mouse: Vec2, mut click: bool, rclick: bool, dt: f
     ambient::draw_sky();
 
     // ---- top bar
-    let mut line = format!("Stage {}/{}   Crystals {}", stage + 1, stages, crystals);
+    // The name makes way for the boss's own once there's a pact to show too.
+    let place = if pact.is_some() && b.enemies.iter().any(|e| e.kind.is_boss()) { "" } else { &b.map.name };
+    let mut line = format!("Stage {}/{}  {place}   Crystals {crystals}", stage + 1, stages);
     if let Some(p) = pact {
         line += &format!("   Pact: {}", p.curse.name());
     }

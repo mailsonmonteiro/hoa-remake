@@ -4,16 +4,16 @@ Usage:
   python3 -I tools/import_props.py <set.png> --set prop_set_trees
   python3 -I tools/import_props.py <set.png> --names tree_round,tree_round,apple_tree
   python3 -I tools/import_props.py --rebuild     rewrite src/prop_art.rs from assets/props/props.json
-  python3 -I tools/import_props.py --clear       remove every prop picture (painted props again)
+  python3 -I tools/import_props.py --clear       remove every prop picture
 
 A set picture holds several objects on a transparent background (or a flat
 plain background, which is keyed out from the corner colour). Each object is
 found as one connected shape, cropped, scaled to its size on the map and saved
-to assets/props/<name>.png. Names come from the set's "cut_names" in
+to assets/props/<name>.png, and listed in assets/stages/kinds.json. Names come from the set's "cut_names" in
 ../hoa-art/tiles.json, in reading order (top row left to right, then the next
 row), or from --names. The part of a name before the first "_" picks how the
-game uses it: tree/apple/oak, pine, bush, rock/boulder/stone, log/stump,
-cabin; anything else (sign, flower, bare...) is kept for later stages.
+game uses it: how it sways, how tall it stands and what it blocks (a prop's
+"theme", "cells" and "chimney" can be set in props.json).
 
 The foot (where the object meets the ground) is the bottom centre of its
 lowest solid part. Check it with --report, and fix a name's size with
@@ -31,10 +31,12 @@ ROOT = os.path.dirname(HERE)
 PROPS = os.path.join(ROOT, "assets", "props")
 MANIFEST = os.path.join(PROPS, "props.json")
 RUST = os.path.join(ROOT, "src", "prop_art.rs")
+KINDS = os.path.join(ROOT, "assets", "stages", "kinds.json")
 TILES = os.path.join(os.path.dirname(ROOT), "hoa-art", "tiles.json")
 
 # Height on the map in game pixels, by the start of the name. The 2021 Fase 1
 # map paints its round trees about 57 px tall, bushes 15, the boulder 27.
+CELLS = {"tree": [2, 1], "apple": [2, 1], "boulder": [2, 1], "cabin": [5, 2], "flower": [0, 0], "grass": [0, 0]}
 HEIGHTS = {"tree": 56, "apple": 56, "oak": 56, "pine": 60, "bush": 16, "shrub": 16,
            "rock": 18, "boulder": 26, "stone": 18, "log": 16, "stump": 16, "sign": 30,
            "flower": 9, "grass": 8, "bare": 56, "lamp": 40, "cabin": 66}
@@ -273,14 +275,30 @@ def rs_f(v):
     return s
 
 
+def cells_of(name, p):
+    """Width and height in cells of what a prop blocks, when a stage says so."""
+    return p.get("cells") or CELLS.get(name.split("_")[0], [1, 1])
+
+
+def write_kinds(m):
+    """The same list as src/prop_art.rs, for the stage builder."""
+    about = ("height: game px on the map. foot: cells blocked when the prop blocks, [0, 0] never blocks. "
+             "anchor: the foot in png px. theme: where it belongs, any theme may use any kind.")
+    rows = ["    %s: %s" % (json.dumps(n), json.dumps({"theme": p.get("theme", "slime"), "height": p["draw_height"],
+            "foot": cells_of(n, p), "png": "../props/%s.png" % n, "anchor": p["foot"]})) for n, p in sorted(m["props"].items())]
+    with open(KINDS, "w", encoding="utf-8") as f:
+        f.write('{\n  "about": %s,\n  "kinds": {\n%s\n  }\n}\n' % (json.dumps(about), ",\n".join(rows)))
+
+
 def write_rust(m):
+    write_kinds(m)
     lines = []
     for name in sorted(m["props"]):
         p = m["props"][name]
         ch = "Some([%s, %s])" % (rs_f(p["chimney"][0]), rs_f(p["chimney"][1])) if p.get("chimney") else "None"
         lines.append('    PropArtDef { name: "%s", png: include_bytes!("../assets/props/%s.png"), '
-                     'foot: [%s, %s], draw_height: %s, chimney: %s },'
-                     % (name, name, rs_f(p["foot"][0]), rs_f(p["foot"][1]), rs_f(p["draw_height"]), ch))
+                     'foot: [%s, %s], draw_height: %s, chimney: %s, cells: [%d, %d] },'
+                     % ((name, name, rs_f(p["foot"][0]), rs_f(p["foot"][1]), rs_f(p["draw_height"]), ch) + tuple(cells_of(name, p))))
     with open(RUST, encoding="utf-8") as f:
         src = f.read()
     head = src[:src.index("pub static PROP_ART")]
@@ -390,7 +408,7 @@ def main():
         return
     save_manifest(m)
     write_rust(m)
-    print("Rebuild the game to see them (sh build-web.sh). The painted props stay for any kind with no picture.")
+    print("Rebuild the game to see them (sh build-web.sh). A kind with no picture is left out of the map.")
 
 
 if __name__ == "__main__":

@@ -9,7 +9,8 @@
 
 use crate::map::*;
 use crate::rng::Rng;
-use crate::scenery::{PropKind, Scenery};
+use crate::scenery::Scenery;
+use crate::stages::{self, StageMap, Theme};
 use macroquad::prelude::*;
 use std::cell::RefCell;
 use std::f32::consts::TAU;
@@ -23,6 +24,8 @@ enum PartKind {
     Mote,
     Spark,
     Pollen,
+    /// Swells and pops on slime and tar, drifts up from the void.
+    Bubble,
 }
 
 struct Part {
@@ -65,6 +68,8 @@ struct Well {
 }
 
 pub struct Ambient {
+    land: &'static StageMap,
+    look: Look,
     pub on: bool,
     clock: f32,
     dt: f32,
@@ -77,6 +82,7 @@ pub struct Ambient {
     smoke_wait: f32,
     glint_wait: f32,
     pollen_wait: f32,
+    bubble_wait: f32,
     wells: [Well; 3],
     /// Per prop: how see-through it is now (1 = solid) and how hard it shakes.
     alpha: Vec<f32>,
@@ -88,24 +94,58 @@ thread_local! {
     static AMB: RefCell<Option<Ambient>> = const { RefCell::new(None) };
 }
 
-fn with<R>(obstacles: Option<&[Obstacle]>, f: impl FnOnce(&mut Ambient) -> R) -> Option<R> {
-    AMB.with(|cell| {
-        let mut slot = cell.borrow_mut();
-        if slot.is_none() {
-            let obs = obstacles.map(|o| o.to_vec()).unwrap_or_else(obstacles_default);
-            *slot = Some(Ambient::new(&obs));
-        }
-        slot.as_mut().map(f)
-    })
+fn with<R>(f: impl FnOnce(&mut Ambient) -> R) -> R {
+    AMB.with(|cell| f(cell.borrow_mut().get_or_insert_with(|| Ambient::new(stages::first()))))
 }
 
-fn obstacles_default() -> Vec<Obstacle> {
-    crate::map::obstacles()
+/// The colors of what moves over each land.
+struct Look {
+    glint: Color,
+    bubble: Color,
+    pollen: Color,
+    /// Shadows of clouds, or pale mist where the colour is light.
+    cloud: Color,
+    /// How many butterflies there are (they keep to the trees).
+    flies: usize,
+    birds: bool,
+}
+
+impl Look {
+    fn of(theme: Theme) -> Look {
+        let glint = Color::new(0.88, 0.96, 1.0, 0.55);
+        match theme {
+            Theme::Slime => Look {
+                glint,
+                bubble: Color::new(0.86, 1.0, 0.50, 1.0),
+                pollen: Color::new(1.0, 0.98, 0.85, 0.55),
+                cloud: Color::new(0.0, 0.06, 0.04, 0.08),
+                flies: 4,
+                birds: true,
+            },
+            Theme::Skull => Look {
+                glint: Color::new(0.75, 0.90, 0.82, 0.40),
+                bubble: Color::new(0.55, 0.50, 0.66, 1.0),
+                pollen: Color::new(0.90, 0.90, 0.82, 0.40),
+                cloud: Color::new(0.85, 0.90, 0.88, 0.075),
+                flies: 0,
+                birds: true,
+            },
+            Theme::Beholder => Look {
+                glint: Color::new(0.92, 1.0, 1.0, 0.70),
+                bubble: Color::new(0.90, 0.60, 1.0, 1.0),
+                pollen: Color::new(0.72, 1.0, 1.0, 0.75),
+                cloud: Color::new(0.10, 0.02, 0.22, 0.09),
+                flies: 0,
+                birds: false,
+            },
+        }
+    }
 }
 
 impl Ambient {
-    fn new(obstacles: &[Obstacle]) -> Self {
-        let scene = Scenery::new(obstacles);
+    fn new(land: &'static StageMap) -> Self {
+        let scene = Scenery::new(land);
+        let look = Look::of(scene.theme);
         let mut rng = Rng::new(0xA11CE);
         let clouds = (0..3)
             .map(|i| {
@@ -123,7 +163,7 @@ impl Ambient {
         let homes: Vec<Vec2> = scene
             .props
             .iter()
-            .filter(|p| p.kind == PropKind::Oak && p.foot.y < FIELD_H - 20.0)
+            .filter(|p| p.leafy && p.foot.y < FIELD_H - 20.0)
             .map(|p| p.foot)
             .collect();
         let colors = [
@@ -132,7 +172,7 @@ impl Ambient {
             Color::new(1.0, 0.72, 0.4, 1.0),
             Color::new(0.75, 0.85, 1.0, 1.0),
         ];
-        let flies = (0..4)
+        let flies = (0..look.flies)
             .filter_map(|i| {
                 if homes.is_empty() {
                     return None;
@@ -147,7 +187,7 @@ impl Ambient {
                 })
             })
             .collect();
-        let wells = rings().map(|pos| Well {
+        let wells = land.wells.map(|pos| Well {
             pos,
             level: 1.0,
             last_arcana: 0,
@@ -157,6 +197,8 @@ impl Ambient {
         });
         let n = scene.props.len();
         Ambient {
+            land,
+            look,
             on: true,
             clock: 0.0,
             dt: 0.0,
@@ -169,6 +211,7 @@ impl Ambient {
             smoke_wait: 0.0,
             glint_wait: 0.0,
             pollen_wait: 0.0,
+            bubble_wait: 0.0,
             wells,
             alpha: vec![1.0; n],
             shake: vec![0.0; n],
@@ -205,10 +248,23 @@ impl Ambient {
             let size = self.rng.range(3.0, 7.0);
             self.spawn(PartKind::Glint, p, flow * speed, life, size);
         }
+        // Bubbles on slime and tar, sparks out of the void.
+        if !self.scene.pools.is_empty() {
+            self.bubble_wait -= dt;
+            if self.bubble_wait <= 0.0 {
+                self.bubble_wait = 60.0 / self.scene.pools.len().clamp(60, 600) as f32 * self.rng.range(0.6, 1.4);
+                let p = self.scene.pools[self.rng.below(self.scene.pools.len())];
+                let up = if self.scene.theme == Theme::Beholder { -7.0 } else { 0.0 };
+                let life = self.rng.range(1.2, 2.2);
+                let size = self.rng.range(2.0, 4.2);
+                self.spawn(PartKind::Bubble, p, vec2(0.0, up), life, size);
+            }
+        }
         // Chimney smoke.
-        if let Some(ch) = self.scene.chimney {
+        if !self.scene.chimneys.is_empty() {
             self.smoke_wait -= dt;
             if self.smoke_wait <= 0.0 {
+                let ch = self.scene.chimneys[self.rng.below(self.scene.chimneys.len())];
                 self.smoke_wait = self.rng.range(0.35, 0.6);
                 let vel = vec2(wind + self.rng.range(-1.5, 1.5), -self.rng.range(11.0, 15.0));
                 let life = self.rng.range(3.0, 4.2);
@@ -269,7 +325,7 @@ impl Ambient {
         }
         // Now and then a few birds cross the sky.
         self.bird_wait -= dt;
-        if self.flock.is_none() && self.bird_wait <= 0.0 {
+        if self.look.birds && self.flock.is_none() && self.bird_wait <= 0.0 {
             self.bird_wait = self.rng.range(25.0, 40.0);
             let from_left = self.rng.chance(0.5);
             let y = self.rng.range(60.0, 420.0);
@@ -297,7 +353,7 @@ impl Ambient {
 
     fn prop_angle(&self, i: usize) -> f32 {
         let p = &self.scene.props[i];
-        let amp = p.sway();
+        let amp = p.sway;
         if amp == 0.0 || !self.on {
             return 0.0;
         }
@@ -310,10 +366,29 @@ impl Ambient {
         if self.on {
             for p in self.parts.iter().filter(|p| p.kind == PartKind::Glint) {
                 let k = p.age / p.life;
-                let a = (k * std::f32::consts::PI).sin() * 0.55;
+                let a = (k * std::f32::consts::PI).sin() * self.look.glint.a;
                 let dir = p.vel.normalize_or_zero();
                 let tail = p.pos - dir * p.size;
-                draw_line(tail.x, tail.y, p.pos.x, p.pos.y, 1.4, Color::new(0.88, 0.96, 1.0, a));
+                draw_line(tail.x, tail.y, p.pos.x, p.pos.y, 1.4, Color { a, ..self.look.glint });
+            }
+            for p in self.parts.iter().filter(|p| p.kind == PartKind::Bubble) {
+                let k = p.age / p.life;
+                let c = self.look.bubble;
+                if self.scene.theme == Theme::Beholder {
+                    let a = (k * std::f32::consts::PI).sin();
+                    self.scene.soft_at(p.pos, vec2(p.size, p.size) * 1.8, Color { a: a * 0.6, ..c });
+                    draw_circle(p.pos.x, p.pos.y, p.size * 0.28, Color::new(1.0, 1.0, 1.0, a));
+                } else if k < 0.85 {
+                    let r = p.size * (k / 0.85).sqrt();
+                    draw_ellipse(p.pos.x, p.pos.y, r, r * 0.8, 0.0, Color { a: 0.35, ..c });
+                    draw_ellipse_lines(p.pos.x, p.pos.y, r, r * 0.8, 0.0, 1.0, Color { a: 0.75, ..c });
+                    draw_circle(p.pos.x - r * 0.3, p.pos.y - r * 0.3, r * 0.2, Color::new(1.0, 1.0, 1.0, 0.8));
+                } else {
+                    // It pops.
+                    let t = (k - 0.85) / 0.15;
+                    let r = p.size * (1.0 + t * 0.9);
+                    draw_ellipse_lines(p.pos.x, p.pos.y, r, r * 0.8, 0.0, 1.0, Color { a: 0.8 * (1.0 - t), ..c });
+                }
             }
         }
         self.scene.draw_shadows();
@@ -428,10 +503,10 @@ impl Ambient {
                     draw_circle(p.pos.x, p.pos.y, p.size, Color::new(0.9, 0.97, 1.0, a));
                 }
                 PartKind::Pollen => {
-                    let a = (k * std::f32::consts::PI).sin() * 0.55;
-                    draw_circle(p.pos.x, p.pos.y, p.size, Color::new(1.0, 0.98, 0.85, a));
+                    let a = (k * std::f32::consts::PI).sin() * self.look.pollen.a;
+                    draw_circle(p.pos.x, p.pos.y, p.size, Color { a, ..self.look.pollen });
                 }
-                PartKind::Glint => {}
+                PartKind::Glint | PartKind::Bubble => {}
             }
         }
         for f in &self.flies {
@@ -458,7 +533,7 @@ impl Ambient {
         }
         for c in &self.clouds {
             for (off, r) in &c.blobs {
-                s.soft_at(c.pos + *off, *r, Color::new(0.0, 0.06, 0.04, 0.08));
+                s.soft_at(c.pos + *off, *r, self.look.cloud);
             }
         }
     }
@@ -492,50 +567,61 @@ impl Ambient {
 // ------------------------------------------------------------- public API
 
 /// Moves everything one frame on. Call once per frame, before drawing.
-pub fn tick(obstacles: &[Obstacle], dt: f32) {
-    with(Some(obstacles), |a| a.update(dt));
+pub fn tick(dt: f32) {
+    with(|a| a.update(dt));
+}
+
+/// Shows another stage's land. Does nothing when it's already the one.
+pub fn set_land(land: &'static StageMap) {
+    AMB.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if slot.as_ref().is_some_and(|a| std::ptr::eq(a.land, land)) {
+            return;
+        }
+        let on = slot.as_ref().is_none_or(|a| a.on);
+        *slot = Some(Ambient { on, ..Ambient::new(land) });
+    });
 }
 
 /// Turns the map's motion on or off. Returns the new state.
 pub fn toggle() -> bool {
-    with(None, |a| {
+    with(|a| {
         a.on = !a.on;
         a.on
     })
-    .unwrap_or(true)
 }
 
 /// Ground, water glints and the props' ground shadows.
 pub fn draw_ground() {
-    with(None, |a| a.draw_ground());
+    with(|a| a.draw_ground());
 }
 
 pub fn draw_well(i: usize, arcana: i32, max: i32, occupied: bool, highlight: bool) {
-    with(None, |a| a.draw_well(i, arcana, max, occupied, highlight));
+    with(|a| a.draw_well(i, arcana, max, occupied, highlight));
 }
 
 pub fn prop_count() -> usize {
-    with(None, |a| a.scene.props.len()).unwrap_or(0)
+    with(|a| a.scene.props.len())
 }
 
 /// Where each prop's foot is, for sorting it with the units.
 pub fn prop_foot_y(i: usize) -> f32 {
-    with(None, |a| a.scene.props[i].foot.y).unwrap_or(0.0)
+    with(|a| a.scene.props[i].foot.y)
 }
 
 /// `actors`: position, radius and whether it's a monster, for every unit
 /// and monster on the field.
 pub fn update_cover(actors: &[(Vec2, f32, bool)]) {
-    with(None, |a| a.update_cover(actors));
+    with(|a| a.update_cover(actors));
 }
 
 pub fn draw_prop(i: usize) {
-    with(None, |a| a.scene.draw_prop(i, a.prop_angle(i), a.alpha[i]));
+    with(|a| a.scene.draw_prop(i, a.prop_angle(i), a.alpha[i]));
 }
 
 /// Every prop at once, in depth order, for screens without units.
 pub fn draw_all_props() {
-    with(None, |a| {
+    with(|a| {
         for i in 0..a.scene.props.len() {
             a.scene.draw_prop(i, a.prop_angle(i), 1.0);
         }
@@ -545,5 +631,5 @@ pub fn draw_all_props() {
 /// Smoke, motes, pollen, butterflies, birds and cloud shadows, above
 /// everything on the field.
 pub fn draw_sky() {
-    with(None, |a| a.draw_sky());
+    with(|a| a.draw_sky());
 }

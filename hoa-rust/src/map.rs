@@ -1,6 +1,7 @@
-//! Map "Fase 1", taken from the original layout (HoA - 20231109.c3p):
-//! the 38 CollisionMap rectangles, the 3 Arcana rings and the 6 checkpoints
-//! where monsters appear. Coordinates are the original 800x640 pixels.
+//! The field's measures, the walking grid and the paths over it. What stands
+//! where comes from the stage files (stages.rs); the original Fase 1 layout
+//! (HoA - 20231109.c3p) is assets/stages/meadow_ford.json. Coordinates are the
+//! original 800x640 pixels.
 
 use macroquad::prelude::{Rect, Vec2, vec2};
 use std::cmp::Ordering;
@@ -24,9 +25,9 @@ pub const INF: f32 = f32::MAX;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum ObstacleKind {
-    /// Layer RoadRiverColision.
+    /// Water, pools and rock: part of the land itself.
     River,
-    /// Layer PropsColision (trees, rocks, the cabin and so on).
+    /// Woods, stones, the cabin and so on, standing on it.
     Prop,
 }
 
@@ -43,78 +44,8 @@ impl Obstacle {
     }
 }
 
-/// The 38 CollisionMap rectangles (x, y, w, h). Angles in the file are 0 or
-/// within 0.003 rad of it, so they're treated as axis aligned.
-pub fn obstacles() -> Vec<Obstacle> {
-    const RIVER: [(f32, f32, f32, f32); 9] = [
-        (688.0, 368.0, 189.6, 58.5),
-        (496.0, 368.0, 68.1, 58.5),
-        (432.0, 368.0, 64.0, 32.0),
-        (432.0, 336.0, 32.0, 32.0),
-        (464.0, 336.0, 32.0, 32.0),
-        (432.0, 160.0, 54.7, 183.9),
-        (432.0, -64.0, 48.0, 183.9),
-        (564.1, 368.0, 128.0, 58.5),
-        (464.0, 400.0, 32.0, 16.0),
-    ];
-    const PROPS: [(f32, f32, f32, f32); 29] = [
-        (576.0, 480.0, 208.0, 48.0),
-        (608.0, 528.0, 128.0, 48.0),
-        (336.0, 528.0, 96.0, 64.0),
-        (480.0, 560.0, 32.0, 32.0),
-        (16.0, 528.0, 160.0, 80.0),
-        (0.0, 160.0, 48.0, 112.0),
-        (48.0, 176.0, 48.0, 144.0),
-        (144.0, 432.0, 32.0, 32.0),
-        (128.0, 464.0, 16.0, 16.0),
-        (112.0, 464.0, 32.0, 32.0),
-        (96.0, 480.0, 16.0, 16.0),
-        (80.0, 480.0, 16.0, 16.0),
-        (32.0, 400.0, 32.0, 32.0),
-        (16.0, 432.0, 32.0, 32.0),
-        (80.0, 480.0, 32.0, 32.0),
-        (48.0, 480.0, 32.0, 32.0),
-        (16.0, 464.0, 32.0, 32.0),
-        (48.0, 16.0, 64.0, 32.0),
-        (80.0, 48.0, 64.0, 16.0),
-        (112.0, 32.0, 32.0, 16.0),
-        (112.0, 16.0, 32.0, 16.0),
-        (160.0, 16.0, 32.0, 32.0),
-        (192.0, 0.0, 32.0, 32.0),
-        (304.0, 0.0, 112.0, 48.0),
-        (656.0, 0.0, 144.0, 80.0),
-        (688.0, 80.0, 112.0, 80.0),
-        (656.0, 80.0, 32.0, 48.0),
-        (480.0, 256.0, 96.0, 64.0),
-        (32.0, 64.0, 48.0, 32.0),
-    ];
-    let mk = |kind, (x, y, w, h): (f32, f32, f32, f32)| Obstacle { kind, rect: Rect::new(x, y, w, h) };
-    RIVER
-        .iter()
-        .map(|&r| mk(ObstacleKind::River, r))
-        .chain(PROPS.iter().map(|&r| mk(ObstacleKind::Prop, r)))
-        .collect()
-}
-
-/// Arcana rings (Sprite4). The Summoner stands on the first one.
-pub fn rings() -> [Vec2; 3] {
-    [vec2(171.0, 120.0), vec2(96.0, 448.0), vec2(528.0, 336.0)]
-}
-
 /// Ring sprite half size (58 x 39), used for clicks.
 pub const RING_HALF: Vec2 = Vec2::new(29.0, 19.5);
-
-/// The 6 checkpoints. Each monster appears at a random one.
-pub fn spawn_points() -> [Vec2; 6] {
-    [
-        vec2(1.2, 350.3),
-        vec2(531.5, 530.5),
-        vec2(752.0, 432.0),
-        vec2(229.8, 530.1),
-        vec2(766.8, 234.4),
-        vec2(606.0, 2.2),
-    ]
-}
 
 /// Distance with y stretched by 1/0.75, used for the minimum gap between units.
 pub fn persp_gap(a: Vec2, b: Vec2) -> f32 {
@@ -141,7 +72,7 @@ pub struct Grid {
 }
 
 impl Grid {
-    /// A cell is blocked when any CollisionMap rectangle overlaps it.
+    /// A cell is blocked when any obstacle overlaps it.
     pub fn new(obs: &[Obstacle]) -> Self {
         let mut blocked = vec![false; GW * GH];
         for cy in 0..GH {

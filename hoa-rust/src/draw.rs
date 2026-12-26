@@ -92,16 +92,15 @@ pub fn panel(r: Rect) {
 // ------------------------------------------------------------------ map
 
 /// The map with everything on it, for screens without a battle.
-pub fn draw_map(obstacles: &[Obstacle], _time: f32) {
-    let _ = obstacles;
+pub fn draw_map() {
     crate::ambient::draw_ground();
     crate::ambient::draw_all_props();
     crate::ambient::draw_sky();
 }
 
-/// Where monsters walk in: a faint dusky mark at each of the 6 checkpoints.
-pub fn draw_spawn_marks(time: f32) {
-    for (i, p) in spawn_points().iter().enumerate() {
+/// Where monsters walk in: a faint dusky mark at each entrance.
+pub fn draw_spawn_marks(spawns: &[Vec2], time: f32) {
+    for (i, p) in spawns.iter().enumerate() {
         let pulse = 0.5 + 0.5 * (time * 1.3 + i as f32).sin();
         draw_ellipse(p.x, p.y, 14.0, 9.5, 0.0, Color::new(0.30, 0.10, 0.28, 0.22 + 0.08 * pulse));
         draw_ellipse_lines(p.x, p.y, 14.0, 9.5, 0.0, 1.5, Color::new(0.80, 0.35, 0.65, 0.35 + 0.2 * pulse));

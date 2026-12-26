@@ -6,7 +6,12 @@ use crate::data::*;
 use crate::progression::*;
 use crate::rng::Rng;
 use crate::run::{Phase, Run, Ware};
-use macroquad::prelude::vec2;
+use crate::map::*;
+use crate::stages::{self, StageMap};
+use macroquad::prelude::{Vec2, vec2};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
 
 fn plan(stage: usize, seed: u64) -> StagePlan {
     StagePlan::roll(stage, 0, &mut Rng::new(seed))
@@ -84,18 +89,61 @@ fn bot_levels(b: &mut Battle, levels: Levels) {
     }
 }
 
+/// Where the bot stands its heroes on a map: close to the Summoner, nearest
+/// first to the ways the monsters will come.
+fn bot_spots(map: &'static StageMap) -> Rc<Vec<Vec2>> {
+    thread_local! {
+        static KNOWN: RefCell<HashMap<*const StageMap, Rc<Vec<Vec2>>>> = RefCell::default();
+    }
+    KNOWN.with(|k| {
+        let make = || {
+            let grid = map.grid();
+            let home = map.wells[0];
+            let field = grid.flow_field(home);
+            // The last stretch of the walk from each entrance.
+            let ways: Vec<Vec<Vec2>> = map.spawns.iter().map(|s| way(&grid, &field, *s).into_iter().filter(|p| p.distance(home) < 190.0).collect()).collect();
+            let mut v = Vec::new();
+            for r in [45.0f32, 60.0, 85.0, 110.0, 135.0] {
+                for a in 0..16 {
+                    let a = a as f32 * std::f32::consts::TAU / 16.0;
+                    let p = home + vec2(a.cos() * r, a.sin() * r * PERSPECTIVE);
+                    if p.y < 20.0 || p.y >= FIELD_H || p.x < 12.0 || p.x > FIELD_W - 12.0 || grid.blocked_at(p) {
+                        continue;
+                    }
+                    let near: f32 = ways.iter().map(|w| w.iter().map(|q| q.distance(p)).fold(190.0, f32::min)).sum::<f32>() / ways.len() as f32;
+                    v.push((r * 0.5 + near * 0.7, p));
+                }
+            }
+            v.sort_by(|a, b| a.0.total_cmp(&b.0));
+            Rc::new(v.into_iter().map(|x| x.1).collect::<Vec<_>>())
+        };
+        k.borrow_mut().entry(map).or_insert_with(make).clone()
+    })
+}
+
+/// The cells a monster walks through from `from`, down a path field.
+fn way(grid: &Grid, field: &[f32], from: Vec2) -> Vec<Vec2> {
+    let (mut cx, mut cy) = Grid::cell_of(from);
+    let mut out = vec![from];
+    while field[Grid::idx(cx, cy)] > 0.0 && out.len() < 2000 {
+        let next = NEIGHBOURS
+            .iter()
+            .filter(|(dx, dy)| grid.can_step(cx, cy, *dx, *dy))
+            .map(|(dx, dy)| (cx + dx, cy + dy))
+            .min_by(|a, b| field[Grid::idx(a.0, a.1)].total_cmp(&field[Grid::idx(b.0, b.1)]));
+        let Some(n) = next else { break };
+        (cx, cy) = n;
+        out.push(Grid::center(cx, cy));
+    }
+    out
+}
+
 /// Plays every card it can afford: best fighters first, close around the
 /// Summoner; Thunder on clusters; weapon spells on a fitting hero.
 fn bot_turn(b: &mut Battle) {
     use crate::battle::UnitKind::Hero;
     b.start();
-    // Around the Summoner's ring at (171, 120).
-    let spots = [
-        vec2(171.0, 165.0), vec2(215.0, 125.0), vec2(130.0, 140.0), vec2(215.0, 175.0),
-        vec2(171.0, 205.0), vec2(255.0, 140.0), vec2(125.0, 200.0), vec2(255.0, 195.0),
-        vec2(210.0, 85.0), vec2(215.0, 220.0), vec2(290.0, 165.0), vec2(250.0, 95.0),
-        vec2(170.0, 245.0), vec2(290.0, 125.0),
-    ];
+    let spots = bot_spots(b.map);
     // Best fighters first; they are the ones worth the Arcana.
     let worth = |c: &Card| {
         let s = c.hero_stats();
@@ -297,7 +345,11 @@ fn between(run: &mut Run, style: Style, rng: &mut Rng) {
 
 /// Plays a whole run. Returns it with the stage it ended on.
 fn bot_run(seed: u64, style: Style, skill: Skill) -> Run {
-    let mut run = Run::new(seed);
+    bot_plays(Run::new(seed), style, skill)
+}
+
+fn bot_plays(mut run: Run, style: Style, skill: Skill) -> Run {
+    let seed = run.seed;
     let mut rng = Rng::new(seed ^ 0xB07);
     let mut guard = 0;
     while run.result.is_none() {
@@ -363,6 +415,74 @@ fn bot_runs() {
     let (lucky, _) = bot_table(Style::Random, FULL, 80);
     let (miser, _) = bot_table(Style::Miser, FULL, 40);
     assert!(lucky < 16 && miser < 4, "choices should matter: random {lucky}/80, miser {miser}/40");
+}
+
+/// The bot plays runs on the original map, but with one other land for the
+/// three stages it's made for, so each can be compared with the original. `HOA_RUNS=400 cargo test --release -- --ignored
+/// --nocapture lands_compared`; HOA_LAND=id,id picks some.
+#[test]
+#[ignore]
+fn lands_compared() {
+    let n: u64 = std::env::var("HOA_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
+    let only = std::env::var("HOA_LAND").unwrap_or_default();
+    // Every run on the original, and runs as the game deals them.
+    let row = |name: &str, lands: &(dyn Fn(u64) -> Vec<&'static StageMap> + Sync), from: usize| -> [usize; 10] {
+        let mut fell = [0usize; 10];
+        std::thread::scope(|s| {
+            let hs: Vec<_> = (0..4u64)
+                .map(|t| {
+                    s.spawn(move || {
+                        let mut fell = [0usize; 10];
+                        for i in 0..n / 4 {
+                            let seed = (i * 4 + t + 1) * 7717;
+                            fell[bot_plays(Run::on(seed, lands(seed)), Style::Sensible, FULL).stage] += 1;
+                        }
+                        fell
+                    })
+                })
+                .collect();
+            for h in hs {
+                h.join().unwrap().iter().zip(fell.iter_mut()).for_each(|(a, b)| *b += a);
+            }
+        });
+        let all: usize = fell.iter().sum();
+        let came: usize = fell[from..].iter().sum();
+        let lost: usize = fell[from..from + 3].iter().sum();
+        print!(
+            "{name:15} wins {:4.1}%  lost on stages {} to {}: {:4.1}%  all losses {:?}",
+            fell[9] as f32 * 100.0 / all as f32,
+            from + 1,
+            from + 3,
+            lost as f32 * 100.0 / came.max(1) as f32,
+            &fell[..9]
+        );
+        fell
+    };
+    if only.is_empty() {
+        for from in [0, 3, 6] {
+            row("original map", &|_| vec![stages::first(); 9], from);
+            println!();
+        }
+        row("as dealt", &|seed| stages::pick_for_run(seed, 9), 0);
+        println!();
+    }
+    for map in stages::all().iter().filter(|m| only.is_empty() || only.split(',').any(|o| o == m.id)) {
+        let from = map.theme as usize * 3;
+        let mut lands = vec![stages::first(); 9];
+        lands[from..from + 3].fill(map);
+        row(&map.id, &|_| lands.clone(), from);
+        let grid = map.grid();
+        let field = grid.flow_field(map.wells[0]);
+        let mut walks: Vec<f32> = map.spawns.iter().map(|p| { let (x, y) = Grid::cell_of(*p); field[Grid::idx(x, y)] * CELL }).collect();
+        walks.sort_by(f32::total_cmp);
+        println!(
+            "  room {}, walks {:.0} to {:.0} px, average {:.0}",
+            map.room(),
+            walks[0],
+            walks[walks.len() - 1],
+            walks.iter().sum::<f32>() / walks.len() as f32
+        );
+    }
 }
 
 /// How much battle levels and discarding move the careful bot.
@@ -761,17 +881,75 @@ fn wave_table_matches_the_file() {
     }
 }
 
+/// The whole land around: enough of each, and every file in the folder used.
 #[test]
-fn every_checkpoint_reaches_every_ring() {
-    use crate::map::*;
-    let grid = Grid::new(&obstacles());
-    for ring in rings() {
-        let f = grid.flow_field(ring);
-        for p in spawn_points() {
-            let (cx, cy) = Grid::cell_of(p);
-            assert!(f[Grid::idx(cx, cy)] < INF, "checkpoint {p:?} can't reach ring {ring:?}");
+fn every_boss_has_its_own_lands() {
+    use crate::stages::{Theme, all, pick_for_run};
+    let mut files: Vec<String> = std::fs::read_dir("assets/stages")
+        .unwrap()
+        .filter_map(|f| f.unwrap().file_name().into_string().unwrap().strip_suffix(".json").map(str::to_string))
+        .filter(|n| n != "kinds")
+        .collect();
+    files.sort();
+    let mut ids: Vec<String> = all().iter().map(|m| m.id.clone()).collect();
+    ids.sort();
+    assert_eq!(files, ids, "a stage file is broken, misnamed or not listed in stages.rs");
+    for t in Theme::ALL {
+        assert!(all().iter().filter(|m| m.theme == t).count() >= 5, "{t:?}");
+    }
+    for seed in 0..50 {
+        let run = pick_for_run(seed, 9);
+        let themes: Vec<Theme> = run.iter().map(|m| m.theme).collect();
+        assert_eq!(themes, [[Theme::Slime; 3], [Theme::Skull; 3], [Theme::Beholder; 3]].concat());
+        assert!((0..9).all(|i| run[..i].iter().all(|m| m.id != run[i].id)), "no land twice in a run");
+    }
+}
+
+/// Says why, for each file that the game refuses.
+#[test]
+fn every_stage_file_passes_the_checks() {
+    let mut bad = Vec::new();
+    for f in std::fs::read_dir("assets/stages").unwrap() {
+        let p = f.unwrap().path();
+        if p.extension().is_none_or(|e| e != "json") || p.ends_with("kinds.json") {
+            continue;
+        }
+        if let Err(e) = StageMap::parse(&std::fs::read_to_string(&p).unwrap()) {
+            bad.push(format!("{}: {e}", p.display()));
         }
     }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+#[test]
+fn a_broken_stage_is_refused_with_a_reason() {
+    let good = std::fs::read_to_string("assets/stages/meadow_ford.json").unwrap();
+    assert!(StageMap::parse(&good).is_ok());
+    for (from, to, why) in [
+        ("\"format\": 1", "\"format\": 2", "format"),
+        ("\"theme\": \"slime\"", "\"theme\": \"moon\"", "theme"),
+        ("[528, 336]]", "[100, 440]]", "too close"),
+        ("[528, 336]]", "[456, 336]]", "blocked spot"),
+        ("[528, 336]]", "[528, 336], [300, 300]]", "3 wells"),
+        ("gggggggggggggggggggggggggggwwwfgggg", "gggggggggggggggggggggggggggwwwXgggg", "Terrain row 8"),
+        // The ford and the open south walled off from the first entrance.
+        ("\"blocked\": [", "\"blocked\": [[4, 18, 1, 22], [0, 18, 4, 1],", "no way"),
+    ] {
+        assert!(good.contains(from), "{from}");
+        let e = StageMap::parse(&good.replacen(from, to, 1)).unwrap_err();
+        assert!(e.contains(why), "{to}: {e}");
+    }
+}
+
+/// The original map is still the original: the same walking grid that its 38
+/// rectangles made.
+#[test]
+fn meadow_ford_is_the_original_map() {
+    let m = crate::stages::first();
+    assert_eq!((m.id.as_str(), m.painted), ("meadow_ford", true));
+    assert_eq!(m.spawns.len(), 6);
+    let blocked = m.grid().blocked.iter().filter(|b| **b).count();
+    assert_eq!(blocked, 536);
 }
 
 #[test]

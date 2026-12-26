@@ -6,6 +6,7 @@
 use crate::audio::{Sfx, play, play_at};
 use crate::data::*;
 use crate::map::*;
+use crate::stages::{MAX_SPAWNS, StageMap};
 use crate::progression::{Mods, StagePlan};
 use crate::rng::Rng;
 use macroquad::prelude::{Vec2, vec2};
@@ -269,6 +270,8 @@ struct ActiveRow {
 }
 
 pub struct Battle {
+    /// The land it's fought on.
+    pub map: &'static StageMap,
     pub units: Vec<Unit>,
     pub enemies: Vec<Enemy>,
     pub projectiles: Vec<Projectile>,
@@ -294,7 +297,7 @@ pub struct Battle {
     pub spawned: usize,
     /// How many monsters came from each checkpoint (the boxes on the map
     /// after the stage point at the busiest ones).
-    pub spawned_at: [usize; 6],
+    pub spawned_at: [usize; MAX_SPAWNS],
     /// The boss of this stage, until it walks in.
     pub boss_waiting: Option<EnemyKind>,
     pub mods: Mods,
@@ -314,7 +317,13 @@ pub struct Battle {
 }
 
 impl Battle {
+    /// A battle on the original map.
+    #[cfg(test)]
     pub fn new(deck: &[Card], plan: &StagePlan, mods: &Mods, seed: u64) -> Self {
+        Self::on(crate::stages::first(), deck, plan, mods, seed)
+    }
+
+    pub fn on(map: &'static StageMap, deck: &[Card], plan: &StagePlan, mods: &Mods, seed: u64) -> Self {
         let mut rng = Rng::new(seed);
         let mut deck: Vec<Card> = deck.to_vec();
         for c in deck.iter_mut() {
@@ -332,13 +341,14 @@ impl Battle {
         }
         rng.shuffle(&mut deck[..]);
         let hand = opening_hand(&mut deck);
-        let mut rings: Vec<Ring> = rings().iter().map(|&pos| Ring { pos, arcana: mods.ring_arcana }).collect();
+        let mut rings: Vec<Ring> = map.wells.iter().map(|&pos| Ring { pos, arcana: mods.ring_arcana }).collect();
         rings[0].arcana += mods.summoner_ring_bonus;
         let rows = plan.rows.clone();
         let total_enemies = rows.iter().map(|(_, r)| r.count as usize).sum::<usize>() + plan.boss.is_some() as usize;
-        let obstacles = obstacles();
-        let grid = Grid::new(&obstacles);
+        let obstacles = map.obstacles.clone();
+        let grid = map.grid();
         let mut b = Battle {
+            map,
             units: Vec::new(),
             enemies: Vec::new(),
             projectiles: Vec::new(),
@@ -357,7 +367,7 @@ impl Battle {
             started: false,
             total_enemies,
             spawned: 0,
-            spawned_at: [0; 6],
+            spawned_at: [0; MAX_SPAWNS],
             boss_waiting: plan.boss,
             hero_free: mods.first_hero_free,
             second_life: mods.second_life,
@@ -805,14 +815,15 @@ impl Battle {
 
     /// Brings in one monster at a random checkpoint.
     fn spawn(&mut self, kind: EnemyKind) -> Vec2 {
-        let points = spawn_points();
+        let points = &self.map.spawns;
         let at = self.rng.below(points.len());
+        let pos = points[at];
         let id = self.new_id();
         let phase = self.rng.range(0.0, 6.28);
-        self.enemies.push(Enemy::new(id, kind, points[at], phase));
+        self.enemies.push(Enemy::new(id, kind, pos, phase));
         self.spawned += 1;
         self.spawned_at[at] += 1;
-        points[at]
+        pos
     }
 
     fn boss_skills(&mut self, dt: f32) {

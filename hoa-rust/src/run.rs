@@ -6,9 +6,9 @@
 
 use crate::battle::{Battle, Outcome};
 use crate::data::*;
-use crate::map::spawn_points;
 use crate::progression::*;
 use crate::rng::Rng;
+use crate::stages::{self, MAX_SPAWNS, StageMap};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Phase {
@@ -43,7 +43,7 @@ pub struct StageSummary {
 pub struct Route {
     /// 1 to 3 different characters, all of them yours to visit.
     pub npcs: Vec<Npc>,
-    /// Which checkpoint the box points at (map::spawn_points).
+    /// Which checkpoint the box points at (StageMap::spawns).
     pub checkpoint: usize,
     pub shift: i32,
     pub plan: StagePlan,
@@ -115,12 +115,21 @@ pub struct Run {
     route_plan: StagePlan,
     route_shift: i32,
     pub summary: StageSummary,
+    /// The land of each stage, and the one you're on (after a stage, still
+    /// the one you fought on).
+    pub maps: Vec<&'static StageMap>,
+    pub land: &'static StageMap,
     pub battle: Option<Battle>,
     pub result: Option<Outcome>,
 }
 
 impl Run {
     pub fn new(seed: u64) -> Self {
+        Self::on(seed, stages::pick_for_run(seed, STAGES.len()))
+    }
+
+    /// A run on these lands, one per stage.
+    pub fn on(seed: u64, maps: Vec<&'static StageMap>) -> Self {
         let mut rng = Rng::new(seed);
         let plan = StagePlan::roll(0, 0, &mut rng);
         let mut r = Run {
@@ -147,6 +156,8 @@ impl Run {
             route_shift: 0,
             plan,
             summary: StageSummary::default(),
+            land: maps[0],
+            maps,
             battle: None,
             result: None,
         };
@@ -196,7 +207,8 @@ impl Run {
     pub fn start_stage(&mut self) {
         let seed = self.seed.wrapping_mul(31).wrapping_add(self.stage as u64 * 7919 + 1);
         let mods = Mods::new(&self.artifacts, &self.paths, self.pact);
-        self.battle = Some(Battle::new(&self.deck, &self.plan, &mods, seed));
+        self.land = self.maps[self.stage];
+        self.battle = Some(Battle::on(self.land, &self.deck, &self.plan, &mods, seed));
         self.visits.clear();
         self.at = 0;
         self.routes.clear();
@@ -341,8 +353,8 @@ impl Run {
     // ------------------------------------------------------ boxes on the map
 
     /// 2 or 3 boxes at the checkpoints most monsters came from.
-    fn roll_routes(&mut self, came_from: [usize; 6]) {
-        let mut spots: Vec<usize> = (0..spawn_points().len()).collect();
+    fn roll_routes(&mut self, came_from: [usize; MAX_SPAWNS]) {
+        let mut spots: Vec<usize> = (0..self.land.spawns.len()).collect();
         self.rng.shuffle(&mut spots);
         spots.sort_by_key(|&i| std::cmp::Reverse(came_from[i]));
         let mut npcs: Vec<Npc> = Npc::STOPS.to_vec();
