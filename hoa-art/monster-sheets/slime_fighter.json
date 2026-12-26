@@ -1,0 +1,51 @@
+{
+  "fps": 20,
+  "monsters": {
+    "slime_fighter": {
+      "file": "slime_fighter.png",
+      "cell": [
+        128,
+        128
+      ],
+      "columns": 8,
+      "rows": 7,
+      "frames": 56,
+      "feet_anchor": [
+        64.0,
+        107.9
+      ],
+      "body_height": 61.9,
+      "body_height_with_horns": 73.5,
+      "eye_point": [
+        70.3,
+        71.6
+      ],
+      "faces": "right",
+      "frame_index_base": 0,
+      "art_extent_in_cell": [
+        13,
+        9,
+        103,
+        117
+      ],
+      "source": "every 3rd frame of 700x700 renders at 60 fps; cell = 414 px square at (93,224) of the frame",
+      "clips": {
+        "walk": {
+          "start": 0,
+          "count": 14
+        },
+        "attack": {
+          "start": 14,
+          "count": 22,
+          "hits": [
+            8
+          ]
+        },
+        "idle": {
+          "start": 36,
+          "count": 20
+        }
+      }
+    }
+  }
+}

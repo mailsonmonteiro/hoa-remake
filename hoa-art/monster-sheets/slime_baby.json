@@ -1,0 +1,51 @@
+{
+  "fps": 20,
+  "monsters": {
+    "slime_baby": {
+      "file": "slime_baby.png",
+      "cell": [
+        128,
+        128
+      ],
+      "columns": 8,
+      "rows": 7,
+      "frames": 52,
+      "feet_anchor": [
+        64.0,
+        108.1
+      ],
+      "body_height": 61.9,
+      "body_height_with_horns": 61.9,
+      "eye_point": [
+        74.5,
+        73.9
+      ],
+      "faces": "right",
+      "frame_index_base": 0,
+      "art_extent_in_cell": [
+        19,
+        25,
+        106,
+        119
+      ],
+      "source": "every 3rd frame of 700x700 renders at 60 fps; cell = 418 px square at (91,220) of the frame",
+      "clips": {
+        "walk": {
+          "start": 0,
+          "count": 12
+        },
+        "attack": {
+          "start": 12,
+          "count": 20,
+          "hits": [
+            7
+          ]
+        },
+        "idle": {
+          "start": 32,
+          "count": 20
+        }
+      }
+    }
+  }
+}

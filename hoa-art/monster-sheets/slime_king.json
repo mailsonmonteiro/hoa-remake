@@ -1,0 +1,52 @@
+{
+  "fps": 20,
+  "monsters": {
+    "slime_king": {
+      "file": "slime_king.png",
+      "cell": [
+        192,
+        192
+      ],
+      "columns": 8,
+      "rows": 13,
+      "frames": 102,
+      "feet_anchor": [
+        96.0,
+        163.9
+      ],
+      "body_height": 83.9,
+      "body_height_with_horns": 95.0,
+      "eye_point": [
+        107.4,
+        115.4
+      ],
+      "faces": "right",
+      "frame_index_base": 0,
+      "source": "every 3rd frame of 700x700 renders at 60 fps; cell = 498 px square at (51,148) of the frame",
+      "clips": {
+        "walk": {
+          "start": 0,
+          "count": 32
+        },
+        "attack": {
+          "start": 32,
+          "count": 28,
+          "hits": [
+            12
+          ]
+        },
+        "idle": {
+          "start": 60,
+          "count": 24
+        },
+        "skill": {
+          "start": 84,
+          "count": 18,
+          "hits": [
+            0
+          ]
+        }
+      }
+    }
+  }
+}

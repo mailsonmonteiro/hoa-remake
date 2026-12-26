@@ -1,0 +1,51 @@
+{
+  "fps": 20,
+  "monsters": {
+    "slime_demon": {
+      "file": "slime_demon.png",
+      "cell": [
+        128,
+        128
+      ],
+      "columns": 8,
+      "rows": 8,
+      "frames": 60,
+      "feet_anchor": [
+        64.0,
+        108.0
+      ],
+      "body_height": 62.0,
+      "body_height_with_horns": 65.8,
+      "eye_point": [
+        74.0,
+        72.2
+      ],
+      "faces": "right",
+      "frame_index_base": 0,
+      "art_extent_in_cell": [
+        17,
+        11,
+        111,
+        121
+      ],
+      "source": "every 3rd frame of 700x700 renders at 60 fps; cell = 416 px square at (92,222) of the frame",
+      "clips": {
+        "walk": {
+          "start": 0,
+          "count": 16
+        },
+        "attack": {
+          "start": 16,
+          "count": 24,
+          "hits": [
+            9
+          ]
+        },
+        "idle": {
+          "start": 40,
+          "count": 20
+        }
+      }
+    }
+  }
+}
