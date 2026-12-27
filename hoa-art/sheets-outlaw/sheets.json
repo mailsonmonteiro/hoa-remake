@@ -1,0 +1,144 @@
+{
+ "_about": "The new two-pistol cowboy Outlaw, in the layout of hoa-art/sheets-jester. A body sheet (the hero with his two pistols, dust, smoke, shadow) and separate attack-effect sheets drawn aimed to the right. Every cell is the full 700x700 animation frame scaled to the cell; frames run left to right, top to bottom and count from 0. Effects marked rotates:true can be turned about 'pivot' to the aim direction (or drawn from 'start'); 'start' has one point per hit frame, the muzzle of the pistol that fires it. Effects whose 'what' begins with PROJECTILE are the drawn missile flying away; the game's real projectile replaces them. first_frame..last_frame is the range of cells that are not empty. There is no idle clip, as for the other heroes of this set. card_outlaw.png is the hero in the rest pose with both pistols as drawn, no shadow, 360 px tall.",
+ "cell": [
+  256,
+  256
+ ],
+ "source_frame_px": 700,
+ "scale": 0.36571,
+ "frame_index_base": 0,
+ "directions": 8,
+ "done_differently": [
+  "Two shots in one clip, so hit_frames has two entries; heroes.outlaw.shots says which pistol fires each.",
+  "The card picture includes both pistols as they float at rest; the hero has no hands and the drawing has no pose without them.",
+  "outlaw_bullet.png is the same bullet as in the animation, one piece, 64 px, unchanged from hoa-art/sheets-jester.",
+  "No outlaw_fx_upright.png: the attack has no effect that must stay upright.",
+  "This folder replaces nothing: the rifle Outlaw in hoa-art/sheets-jester is untouched."
+ ],
+ "extras": {
+  "stills": {
+   "outlaw": "outlaw_bullet.png"
+  },
+  "cards": [
+   "card_outlaw.png"
+  ]
+ },
+ "heroes": {
+  "outlaw": {
+   "body": {
+    "file": "outlaw_body.png"
+   },
+   "animation": "Basic attack",
+   "cell": [
+    256,
+    256
+   ],
+   "columns": 8,
+   "rows": 2,
+   "frames": 16,
+   "fps": 20,
+   "loops": true,
+   "hit_frames": [
+    4,
+    10
+   ],
+   "feet_anchor": [
+    109.7,
+    209.6
+   ],
+   "body_height": 91.9,
+   "faces": "right; flip horizontally to face left",
+   "effects": [
+    {
+     "file": "outlaw_fx_bullet.png",
+     "rotates": true,
+     "what": "PROJECTILE: one brass bullet with a pale streak per shot, flying right from the muzzle of the pistol that fired. Leave it out if the game draws its own bullet",
+     "start": [
+      [
+       181.8,
+       175.5
+      ],
+      [
+       169.3,
+       198.2
+      ]
+     ],
+     "start_per_hit_frame": [
+      4,
+      10
+     ],
+     "first_frame": 4,
+     "last_frame": 12,
+     "pivot": [
+      109.7,
+      175.5
+     ]
+    },
+    {
+     "file": "outlaw_fx_rotate.png",
+     "rotates": true,
+     "what": "muzzle flash at the end of the pistol that fired, one per shot, no bullet",
+     "start": [
+      [
+       172.3,
+       175.5
+      ],
+      [
+       159.8,
+       198.2
+      ]
+     ],
+     "start_per_hit_frame": [
+      4,
+      10
+     ],
+     "first_frame": 4,
+     "last_frame": 11,
+     "pivot": [
+      109.7,
+      175.5
+     ]
+    }
+   ],
+   "source_frames": [
+    1,
+    4,
+    7,
+    10,
+    13,
+    16,
+    19,
+    22,
+    25,
+    28,
+    31,
+    34,
+    37,
+    40,
+    43,
+    46
+   ],
+   "shots": [
+    {
+     "hit_frame": 4,
+     "pistol": "right",
+     "which": "the pistol on the right of the picture at rest; the upper one while firing",
+     "muzzle": [
+      172.3,
+      175.5
+     ]
+    },
+    {
+     "hit_frame": 10,
+     "pistol": "left",
+     "which": "the pistol on the left of the picture at rest; it flips over and is the lower one while firing",
+     "muzzle": [
+      159.8,
+      198.2
+     ]
+    }
+   ],
+   "notes": "The new cowboy Outlaw, animated from the one still drawing hoa-art/probes/outlaw_v1.png; nothing was redrawn. The body and the two revolvers were cut into three layers. A 16-frame, 0.8 s loop: both pistols swing level to the right (the left one flips over on frame 2), the right pistol fires on frame 4, the left pistol on frame 10, then both go back to the rest pose. Each shot has its own hit frame, muzzle flash and bullet. The eyes are the drawing's own and do not blink; the eyebrows press down while aiming. Recoil feet dust and the thin smoke from each barrel stay in the body sheet. There is no upright effect sheet: nothing in this attack has to stay upright."
+  }
+ }
+}
