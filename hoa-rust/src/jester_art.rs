@@ -29,7 +29,7 @@ pub fn draw_projectile(p: &Projectile, time: f32) -> bool {
         ProjKind::Bullet => {
             let tail = p.pos - p.dir * 26.0;
             draw_line(tail.x, tail.y, p.pos.x, p.pos.y, 2.0, Color::new(1.0, 0.98, 0.88, 0.45));
-            BULLET.draw(0, p.pos, 0.7, p.dir.y.atan2(p.dir.x), WHITE);
+            BULLET.draw(0, p.pos, 0.5, p.dir.y.atan2(p.dir.x), WHITE);
         }
         ProjKind::Card => crate::ui::spin("card_back", p.pos, 20.0, time * 16.0),
         _ => return false,

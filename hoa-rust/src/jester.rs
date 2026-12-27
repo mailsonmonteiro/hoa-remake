@@ -1,5 +1,5 @@
 //! REMAKE CHANGE 27: the Jester and what it can turn into, the Pirate and the
-//! Outlaw: random blows, the thrown card, the blunderbuss and the thief's rifle.
+//! Outlaw: random blows, the thrown card, the blunderbuss and the thief's two pistols.
 //! Nothing here draws; src/jester_art.rs does. Every number is a START value,
 //! kept in step with progression.jester_line in hoa_balance.yaml.
 
@@ -22,6 +22,41 @@ pub const PIRATE_CONE: f32 = 50.0;
 pub const PIRATE_PAY: (i32, i32) = (1, 25);
 /// Outlaw: Arcana from the first shot that hits each monster.
 pub const OUTLAW_STEAL: i32 = 1;
+/// Outlaw: one attack is a shot from each pistol, each with an equal share of
+/// its damage: how many, and the seconds between them (0.3 as drawn).
+pub const OUTLAW_SHOTS: (f32, f32) = (2.0, 0.3);
+
+/// The left pistol's shot, still to come after the right one's.
+#[derive(Clone, Copy, Debug)]
+pub struct SecondShot {
+    pub wait: f32,
+    pub target: u32,
+    pub dmg: f32,
+}
+
+/// Seconds from the first shot to the second. An Outlaw fast enough to cut its
+/// drawn attack short (src/sprites.rs) shoots the second one sooner too.
+pub fn shot_gap(delay: f32, hit_frame: f32) -> f32 {
+    const DRAWN_AFTER_HIT: f32 = 12.0 / 20.0;
+    let room = (ATTACK_END_FRAME - hit_frame) / 60.0 + delay;
+    OUTLAW_SHOTS.1 * (room / DRAWN_AFTER_HIT).min(1.0)
+}
+
+/// One pistol shot. Only an attack's first one carries the hero's Curse, so an
+/// attack still curses once.
+pub(crate) fn pistol_shot(from: Vec2, e: &Enemy, dmg: f32, curse: u32) -> Projectile {
+    play_at(Sfx::PistolShot, from);
+    Projectile {
+        kind: ProjKind::Bullet,
+        pos: from,
+        dir: (e.pos - from).normalize_or_zero(),
+        speed: 600.0,
+        dmg,
+        target: e.id,
+        curse,
+        done: false,
+    }
+}
 
 /// What a card does when a Jester throws it.
 pub fn throw_damage(c: &Card) -> f32 {

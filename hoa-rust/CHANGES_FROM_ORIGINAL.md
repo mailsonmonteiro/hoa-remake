@@ -424,19 +424,24 @@ This file only covers the remake's changes.
   - Pirate: the shot hits everything in a cone of 50 degrees. Each monster it
     kills pays 1 crystal, at most 25 a stage for all Pirates together, paid
     when the stage is cleared.
-  - Outlaw: fast rifle shots from far away. The first one to hit each
-    monster steals 1 Arcana.
+  - Outlaw: a cowboy who shoots from far away with two pistols. The first
+    shot to hit each monster steals 1 Arcana. Since 2026-12-27 each attack
+    is two shots, the right pistol and 0.3 s later the left one, each with
+    half the damage. Before, it was one shot. Damage per attack, wait, range
+    and Arcana stolen are the same. Curse still counts once an attack, and the
+    second shot is lost if its monster is already dead.
 - The Trainer still shows 4 cards, now out of 6, and Chiron 3, now out of 7.
 - Every number is a starting guess (START in hoa_balance.yaml, under
   progression.jester_line). The test bot wins 63.2% of runs without the line,
-  63.2% taking it like any other hero, 64.9% favoring it, 59.9% with Pirates
-  only and 61.9% with Outlaws only (2,000 runs each on the 15 stages).
+  62.2% taking it like any other hero, 64.3% favoring it, 59.9% with Pirates
+  only and 60.8% with Outlaws only (2,000 runs each on the 15 stages). With
+  the Outlaw's one shot these were 63.2%, 64.9% and 61.9%.
 - The three heroes move with their own drawings, on the map and on their
-  cards. The Outlaw uses the designer's Gunslinger drawing for now. The thrown card is the
-  back of his cards. The Pirate's cone and the crystals it earns are drawn in
-  code. The sounds were already in the game.
-- Art: hoa-art/sheets-jester, brought in by tools/import_sheets.py --add and
-  tools/import_ui.py.
+  cards. The Outlaw is a new drawing, a cowboy the designer asked for (until
+  2026-12-27 it borrowed his Gunslinger). The thrown card is the back of his
+  cards. The Pirate's cone and the crystals it earns are drawn in code. The sounds were already in the game.
+- Art: hoa-art/sheets-jester and hoa-art/sheets-outlaw, brought in by
+  tools/import_sheets.py --add and tools/import_ui.py.
 - Code: src/jester.rs, src/jester_art.rs, src/data.rs, src/battle.rs,
   src/run.rs. Tests: src/jester_tests.rs, src/sim_tests.rs.
 

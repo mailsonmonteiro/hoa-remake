@@ -5,7 +5,7 @@
 
 use crate::audio::{Sfx, play, play_at};
 use crate::alchemy::Alchemy;
-use crate::jester::{JESTER_SPREAD, JESTER_SPREAD_LEVEL, OUTLAW_STEAL};
+use crate::jester::{JESTER_SPREAD, JESTER_SPREAD_LEVEL, OUTLAW_SHOTS, OUTLAW_STEAL, SecondShot, pistol_shot, shot_gap};
 use crate::data::*;
 use crate::map::*;
 use crate::stages::{MAX_SPAWNS, StageMap};
@@ -68,6 +68,8 @@ pub struct Unit {
     pub stun_s: f32,
     /// Jester: how far a blow can fall under or over `dmg` (change 27).
     pub spread: f32,
+    /// Outlaw: the left pistol's shot, while it is still to come (change 27).
+    pub(crate) second_shot: Option<SecondShot>,
     /// Damage an Endurance flask's shield still takes for it (change 26).
     pub guard: f32,
     /// Trees and skeletons: seconds left, and whose they are.
@@ -480,6 +482,7 @@ impl Battle {
             crit_x: HUNTER_CRIT.1,
             stun_s: BARBARIAN_STUN.2,
             spread: if kind == UnitKind::Hero(CardKind::Jester) { JESTER_SPREAD } else { 0.0 },
+            second_shot: None,
             guard: 0.0,
             life: f32::INFINITY,
             owner: 0,
@@ -999,6 +1002,19 @@ impl Battle {
                 continue;
             }
 
+            // An Outlaw's second shot flies at the monster the first one was
+            // for, and is lost if that one has died.
+            if let Some(s) = u.second_shot.as_mut() {
+                s.wait -= dt;
+                if s.wait <= 0.0 {
+                    let s = *s;
+                    u.second_shot = None;
+                    if let Some(e) = enemies.iter().find(|e| e.id == s.target && e.hp > 0.0) {
+                        projectiles.push(pistol_shot(u.pos + vec2(0.0, -6.0), e, s.dmg, 0));
+                    }
+                }
+            }
+
             // Attack animation: the hit lands at the unit's hit frame, and the
             // cooldown restarts at frame 29.
             if let Some(t) = u.anim.as_mut() {
@@ -1087,18 +1103,10 @@ impl Battle {
                                 curse_at = Some(e.pos);
                             }
                             UnitKind::Hero(CardKind::Outlaw) => {
-                                play_at(Sfx::RifleShot, u.pos);
-                                let from = u.pos + vec2(0.0, -12.0);
-                                projectiles.push(Projectile {
-                                    kind: ProjKind::Bullet,
-                                    pos: from,
-                                    dir: (e.pos - from).normalize_or_zero(),
-                                    speed: 600.0,
-                                    dmg,
-                                    target: e.id,
-                                    curse: u.curse_stacks,
-                                    done: false,
-                                });
+                                // The right pistol now, the left one a moment later.
+                                let dmg = dmg / OUTLAW_SHOTS.0;
+                                projectiles.push(pistol_shot(u.pos + vec2(0.0, -12.0), e, dmg, u.curse_stacks));
+                                u.second_shot = Some(SecondShot { wait: shot_gap(u.delay, u.hit_frame), target: e.id, dmg });
                             }
                             UnitKind::Hero(CardKind::Mage) => {
                                 hit_enemy(e, dmg);

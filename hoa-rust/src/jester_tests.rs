@@ -192,6 +192,58 @@ fn outlaws_steal_once_from_each_monster() {
     assert_eq!(b.arcana, had + 2 + EnemyKind::Demon.stats().reward, "one more, and the kill's own Arcana");
 }
 
+/// Damage a lone Outlaw does to one Demon in `secs`, and the bullets it shot.
+fn outlaw_work(delay: f32, dmg: f32, secs: f32) -> (f32, usize) {
+    let mut b = field(CardKind::Outlaw);
+    b.units[1].delay = delay;
+    b.units[1].dmg = dmg;
+    put(&mut b, EnemyKind::Demon, SPOT + vec2(100.0, 0.0));
+    b.enemies[0].hp = 1e6;
+    let (mut shots, mut flying) = (0, 0);
+    for _ in 0..(secs / DT) as usize {
+        b.update(DT);
+        shots += b.projectiles.len().saturating_sub(flying);
+        flying = b.projectiles.len();
+    }
+    let res = 1.0 - EnemyKind::Demon.stats().res;
+    ((1e6 - b.enemies[0].hp) / res, shots)
+}
+
+#[test]
+fn an_outlaws_two_pistols_share_the_damage_of_one_attack() {
+    let s = base_hero(CardKind::Outlaw);
+    // Ten whole attacks, stopping before the eleventh hits.
+    let cycle = s.delay + ATTACK_END_FRAME / 60.0;
+    let (did, shots) = outlaw_work(s.delay, s.dmg, cycle * 10.0 + 0.1);
+    assert!((did - 10.0 * s.dmg).abs() < s.dmg * 0.6, "{did} against {}", 10.0 * s.dmg);
+    assert_eq!(shots, 20);
+    // At any speed the second shot leaves on its drawn frame, before the next attack.
+    let clip = crate::hero_sheets::SHEETS.iter().find(|x| x.hero == "outlaw").and_then(|x| x.attack.as_ref()).unwrap();
+    for delay in [0.0, 0.1, 0.3, 0.7, 2.0] {
+        let gap = shot_gap(delay, s.hit_frame);
+        assert!(gap > 0.0 && gap < delay + ATTACK_END_FRAME / 60.0, "{delay}: {gap}");
+        assert!(gap <= OUTLAW_SHOTS.1);
+        let at = s.hit_frame / 60.0 + gap;
+        let end = ATTACK_END_FRAME / 60.0;
+        let (anim, left) = if at < end { (Some(at), 0.0) } else { (None, delay - (at - end)) };
+        let f = crate::sprites::attack_frame(clip.frames.len() as f32, clip.hits[0], clip.fps, s.hit_frame, delay, anim, left, true, false);
+        assert!(f.is_some_and(|f| (f - clip.hits[1]).abs() < 0.05), "{delay}: {f:?}");
+    }
+}
+
+#[test]
+fn an_outlaw_shoots_twice_and_wastes_the_second_on_a_dead_monster() {
+    let mut b = field(CardKind::Outlaw);
+    put(&mut b, EnemyKind::Demon, SPOT + vec2(40.0, 0.0));
+    b.enemies[0].hp = 0.1;
+    put(&mut b, EnemyKind::Demon, SPOT + vec2(-60.0, 0.0));
+    let full = b.enemies[1].hp;
+    b.enemies[0].travelled = 10.0;
+    // The first shot lands and the second would be out: nobody else is hit.
+    run(&mut b, 0.7);
+    assert_eq!((b.enemies.len(), b.enemies[0].hp), (1, full));
+}
+
 #[test]
 fn everyone_sells_the_line() {
     let mut rng = Rng::new(5);

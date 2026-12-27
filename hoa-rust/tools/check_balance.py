@@ -170,7 +170,7 @@ for name, want in {
     "JESTER_SPREAD": [j["roll"]["spread"]], "JESTER_SPREAD_LEVEL": [j["roll"]["spread_per_level"]],
     "CARD_THROW": [j["thrown_card"]["share_of_its_arcana_cost"], j["thrown_card"]["least_damage"]],
     "PIRATE_CONE": [j["pirate"]["cone_degrees"]], "PIRATE_PAY": list(j["pirate"]["crystals"].values()),
-    "OUTLAW_STEAL": [j["outlaw"]["steals_arcana"]],
+    "OUTLAW_STEAL": [j["outlaw"]["steals_arcana"]], "OUTLAW_SHOTS": [j["outlaw"]["shots"]["per_attack"], j["outlaw"]["shots"]["apart_s"]],
 }.items():
     if [float(x) for x in want] != anum(name):
         bad.append(f"{name}: yaml {want} vs build {anum(name)}")

@@ -19,6 +19,7 @@ SRC = ROOT / "hoa-art" / "cards-menus"
 EVOLVED = ROOT / "hoa-art" / "sheets-evolved"
 ALCHEMY = ROOT / "hoa-art" / "sheets-alchemist"
 JESTER = ROOT / "hoa-art" / "sheets-jester"
+OUTLAW = ROOT / "hoa-art" / "sheets-outlaw"
 OUT = ROOT / "hoa-rust" / "assets" / "ui"
 LANCZOS = Image.LANCZOS
 
@@ -318,7 +319,7 @@ def cards():
     for n in ["hunter", "barbarian", "fire_mage"]:
         pics[n] = evolved_hero(sheet, n)
     for d, n in [(ALCHEMY, "alchemist"), (ALCHEMY, "druid"), (ALCHEMY, "necromancer"),
-                 (JESTER, "jester"), (JESTER, "pirate"), (JESTER, "outlaw")]:
+                 (JESTER, "jester"), (JESTER, "pirate"), (OUTLAW, "outlaw")]:
         im = Image.open(d / f"card_{n}.png").convert("RGBA")
         pics[n] = im.crop(im.getbbox())
     for n, p in pics.items():

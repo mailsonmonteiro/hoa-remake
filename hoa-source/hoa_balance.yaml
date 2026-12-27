@@ -288,7 +288,8 @@ progression:  # REMAKE, all of it (changes 5 to 10).
       crystals: {per_kill: 1, most_per_stage: 25}  # for all Pirates together, paid when the stage is cleared
     outlaw:
       steals_arcana: 1  # once from each monster, for all Outlaws together
-    bot_check: "Test bot, 2,000 runs each on the 15 stages, Alchemist line taken as it comes: 63.2% won without the Jester line, 63.2% taking it like any other hero, 64.9% favoring it, 59.9% with Pirates only, 61.9% with Outlaws only. With the Jester line in the game: 66.2% without the Alchemist line, 68.3% with Druids only, 62.1% with Necromancers only."
+      shots: {per_attack: 2, apart_s: 0.3}  # one from each pistol since 2026-12-27. The damage above is for the whole attack, half in each shot. Curse counts once an attack, and the second shot is lost if its monster is already dead.
+    bot_check: "Test bot, 2,000 runs each on the 15 stages, Alchemist line taken as it comes: 63.2% won without the Jester line, 62.2% taking it like any other hero, 64.3% favoring it, 59.9% with Pirates only, 60.8% with Outlaws only. With the Jester line in the game: 65.7% without the Alchemist line, 67.7% with Druids only, 61.6% with Necromancers only. (Before the Outlaw's attack became two shots: 63.2, 64.9 and 61.9%, then 66.2, 68.3 and 62.1%.)"
   alchemist_line:  # REMAKE change 26. START: every number.
     Alchemist: {code: Alchemist, arcana: 50, hp: 60, damage: 4, delay_s: 2.2, range: 130, regen: 0}
     flask:

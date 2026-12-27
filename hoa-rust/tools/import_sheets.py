@@ -77,7 +77,7 @@ HEROES = ["summoner", "archer", "warrior", "mage", "cleric", "hunter", "barbaria
 # Cell heights that make each a little bigger than the hero it evolves from
 # (68 px); the Barbarian's drawing is already bigger than the Warrior's.
 EVOLVED = {"hunter": 76, "barbarian": 68, "fire_mage": 73, "druid": 70, "necromancer": 73,
-           "pirate": 74, "outlaw": 82}
+           "pirate": 74, "outlaw": 74}
 # Drawn where they happen, away from the hero (tools/import_alchemy_art.py).
 AWAY = ["alchemist_fx_upright.png", "druid_fx_upright.png", "necromancer_fx_upright.png"]
 
