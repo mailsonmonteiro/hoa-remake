@@ -240,9 +240,9 @@ impl Enemy {
 pub enum ProjKind {
     Arrow,
     Fire,
-    /// Change 27: an Outlaw's star, and the card a Jester throws.
-    Star,
-    Card(CardKind),
+    /// Change 27: an Outlaw's bullet, and the card a Jester throws.
+    Bullet,
+    Card,
 }
 
 #[derive(Clone, Debug)]
@@ -1087,10 +1087,10 @@ impl Battle {
                                 curse_at = Some(e.pos);
                             }
                             UnitKind::Hero(CardKind::Outlaw) => {
-                                play_at(Sfx::StarThrow, u.pos);
+                                play_at(Sfx::RifleShot, u.pos);
                                 let from = u.pos + vec2(0.0, -12.0);
                                 projectiles.push(Projectile {
-                                    kind: ProjKind::Star,
+                                    kind: ProjKind::Bullet,
                                     pos: from,
                                     dir: (e.pos - from).normalize_or_zero(),
                                     speed: 600.0,
@@ -1311,7 +1311,7 @@ impl Battle {
                 hit_enemy(e, p.dmg);
                 let c = e.pos;
                 play_at(if p.kind == ProjKind::Fire { Sfx::FireHit } else { Sfx::ArrowHit }, c);
-                if p.kind == ProjKind::Star && !e.robbed {
+                if p.kind == ProjKind::Bullet && !e.robbed {
                     e.robbed = true;
                     *arcana += OUTLAW_STEAL;
                     effects.push(Effect { kind: EffectKind::Text(format!("+{OUTLAW_STEAL}")), pos: c + vec2(0.0, -16.0), t: 0.0, dur: 0.8 });

@@ -72,11 +72,12 @@ ROOT = os.path.dirname(HERE)
 OUT_RS = os.path.join(ROOT, "src", "hero_sheets.rs")
 ASSETS = os.path.join(ROOT, "assets", "heroes")
 HEROES = ["summoner", "archer", "warrior", "mage", "cleric", "hunter", "barbarian", "fire_mage",
-          "alchemist", "druid", "necromancer"]
+          "alchemist", "druid", "necromancer", "jester", "pirate", "outlaw"]
 # Evolved heroes, optional: without a sheet the game tints the base hero's.
 # Cell heights that make each a little bigger than the hero it evolves from
 # (68 px); the Barbarian's drawing is already bigger than the Warrior's.
-EVOLVED = {"hunter": 76, "barbarian": 68, "fire_mage": 73, "druid": 70, "necromancer": 73}
+EVOLVED = {"hunter": 76, "barbarian": 68, "fire_mage": 73, "druid": 70, "necromancer": 73,
+           "pirate": 74, "outlaw": 82}
 # Drawn where they happen, away from the hero (tools/import_alchemy_art.py).
 AWAY = ["alchemist_fx_upright.png", "druid_fx_upright.png", "necromancer_fx_upright.png"]
 

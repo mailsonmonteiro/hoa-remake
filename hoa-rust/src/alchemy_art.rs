@@ -28,7 +28,7 @@ thread_local! {
 
 impl Strip {
     /// Draws a frame standing on `at`, `size` times as big as the heroes' art.
-    fn draw(&'static self, frame: usize, at: Vec2, size: f32, turn: f32, c: Color) {
+    pub fn draw(&'static self, frame: usize, at: Vec2, size: f32, turn: f32, c: Color) {
         let key = self.png.as_ptr() as usize;
         TEX.with_borrow_mut(|v| {
             if !v.iter().any(|t| t.0 == key) {

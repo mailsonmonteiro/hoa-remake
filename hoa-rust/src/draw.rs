@@ -167,7 +167,6 @@ pub fn draw_hero_shape(kind: UnitKind, pos: Vec2, r: f32, facing: Vec2, flash: f
     ball(pos, r, body, facing, flash);
     // Props on top.
     match kind {
-        UnitKind::Hero(k) if k.base_form() == CardKind::Jester => crate::jester_art::wear(k, pos, r, facing),
         UnitKind::Hero(CardKind::Archer) => {
             draw_triangle(
                 vec2(pos.x - r * 1.05, pos.y - r * 0.25),
@@ -433,7 +432,7 @@ pub fn draw_projectile(p: &Projectile, time: f32) {
             }
             draw_circle(p.pos.x, p.pos.y, 3.5, Color::new(1.0, 0.95, 0.6, 1.0));
         }
-        ProjKind::Star | ProjKind::Card(_) => {}
+        ProjKind::Bullet | ProjKind::Card => {}
     }
 }
 

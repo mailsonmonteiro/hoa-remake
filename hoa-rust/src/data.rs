@@ -165,7 +165,7 @@ impl CardKind {
             CardKind::Necromancer => "Play on an Alchemist: the dead fight for you",
             CardKind::Jester => "Random blows. Throws the cards you discard",
             CardKind::Pirate => "Play on a Jester: wide shots, and kills pay crystals",
-            CardKind::Outlaw => "Play on a Jester: fast stars that steal Arcana",
+            CardKind::Outlaw => "Play on a Jester: fast shots that steal Arcana",
         }
     }
 }

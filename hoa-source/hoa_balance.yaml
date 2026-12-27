@@ -175,7 +175,7 @@ remake_changes:
       name: The Jester, the Pirate and the Outlaw
       where: progression.jester_line, progression.characters, progression.prizes.cards, combat.in_stage_upgrade_button.remake.gains_per_level
       original: "drawn but never coded"
-      remake: "a sixth base card and its two evolutions. Random blows, discarded cards become weapons, kills that pay crystals, stars that steal Arcana. The Trainer still shows 4 cards, now of 6, and Chiron 3, now of 7."
+      remake: "a sixth base card and its two evolutions. Random blows, discarded cards become weapons, kills that pay crystals, shots that steal Arcana. The Trainer still shows 4 cards, now of 6, and Chiron 3, now of 7."
       code: hoa-rust src/jester.rs, src/data.rs, src/progression.rs, src/run.rs
   choices_where_the_original_was_unclear:
     # Made by the remake before the change log started; values are what the build uses.

@@ -424,15 +424,19 @@ This file only covers the remake's changes.
   - Pirate: the shot hits everything in a cone of 50 degrees. Each monster it
     kills pays 1 crystal, at most 25 a stage for all Pirates together, paid
     when the stage is cleared.
-  - Outlaw: fast stars from far away. The first one to hit each monster
-    steals 1 Arcana.
+  - Outlaw: fast rifle shots from far away. The first one to hit each
+    monster steals 1 Arcana.
 - The Trainer still shows 4 cards, now out of 6, and Chiron 3, now out of 7.
 - Every number is a starting guess (START in hoa_balance.yaml, under
   progression.jester_line). The test bot wins 63.2% of runs without the line,
   63.2% taking it like any other hero, 64.9% favoring it, 59.9% with Pirates
   only and 61.9% with Outlaws only (2,000 runs each on the 15 stages).
-- The three are drawn in code until their own sheets are in. The sounds were
-  already in the game.
+- The three heroes move with their own drawings, on the map and on their
+  cards. The Outlaw uses the designer's Gunslinger drawing for now. The thrown card is the
+  back of his cards. The Pirate's cone and the crystals it earns are drawn in
+  code. The sounds were already in the game.
+- Art: hoa-art/sheets-jester, brought in by tools/import_sheets.py --add and
+  tools/import_ui.py.
 - Code: src/jester.rs, src/jester_art.rs, src/data.rs, src/battle.rs,
   src/run.rs. Tests: src/jester_tests.rs, src/sim_tests.rs.
 

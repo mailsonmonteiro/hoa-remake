@@ -133,6 +133,14 @@ pub fn sign(name: &str, c: Vec2, h: f32, tint: Color) {
     });
 }
 
+/// The same, turned by `turn`.
+pub fn spin(name: &str, c: Vec2, h: f32, turn: f32) {
+    with(name, |t| {
+        let w = h * t.width() / t.height();
+        draw_texture_ex(t, c.x - w / 2.0, c.y - h / 2.0, WHITE, DrawTextureParams { dest_size: Some(vec2(w, h)), rotation: turn, ..Default::default() });
+    });
+}
+
 /// A picture stretched in the middle only: its border is `m` picture pixels
 /// wide and drawn `d` game pixels wide.
 fn slice(name: &str, r: Rect, m: f32, d: f32, tint: Color) {
@@ -283,6 +291,9 @@ fn hero_art(k: CardKind) -> &'static str {
         CardKind::Alchemist => "hero_alchemist",
         CardKind::Druid => "hero_druid",
         CardKind::Necromancer => "hero_necromancer",
+        CardKind::Jester => "hero_jester",
+        CardKind::Pirate => "hero_pirate",
+        CardKind::Outlaw => "hero_outlaw",
         _ => "hero_cleric",
     }
 }
@@ -300,12 +311,6 @@ fn spell_art(k: CardKind) -> &'static str {
 /// The picture on a card, without the card: standing on `foot`, inside a box
 /// `w` wide and `h` tall.
 fn card_picture(k: CardKind, foot: Vec2, w: f32, h: f32, tint: Color) {
-    if k.base_form() == CardKind::Jester {
-        // Until its own picture is in: the plain shape in its hat.
-        let r = (h / 3.1).min(w / 3.4);
-        crate::draw::draw_hero_shape(crate::battle::UnitKind::Hero(k), foot - vec2(r * 0.15, r * 1.15), r, vec2(1.0, 0.0), 0.0);
-        return;
-    }
     let name = if k.is_spell() { spell_art(k) } else { hero_art(k) };
     with(name, |t| {
         let s = (w / t.width()).min(h / t.height());

@@ -185,7 +185,7 @@ fn outlaws_steal_once_from_each_monster() {
     let had = b.arcana;
     put(&mut b, EnemyKind::Demon, SPOT + vec2(100.0, 0.0));
     run(&mut b, 5.0);
-    assert_eq!(b.arcana, had + 1, "two Outlaws, many stars, one monster");
+    assert_eq!(b.arcana, had + 1, "two Outlaws, many shots, one monster");
     put(&mut b, EnemyKind::Demon, SPOT + vec2(105.0, 20.0));
     b.enemies[0].hp = 0.1;
     run(&mut b, 5.0);

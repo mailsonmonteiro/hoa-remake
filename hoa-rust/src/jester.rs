@@ -1,5 +1,5 @@
 //! REMAKE CHANGE 27: the Jester and what it can turn into, the Pirate and the
-//! Outlaw: random blows, the thrown card, the blunderbuss and the thief's stars.
+//! Outlaw: random blows, the thrown card, the blunderbuss and the thief's rifle.
 //! Nothing here draws; src/jester_art.rs does. Every number is a START value,
 //! kept in step with progression.jester_line in hoa_balance.yaml.
 
@@ -20,7 +20,7 @@ pub const CARD_THROW: (f32, f32) = (0.5, 5.0);
 pub const PIRATE_CONE: f32 = 50.0;
 /// Crystals for each monster a Pirate kills, and the most in one stage for all of them.
 pub const PIRATE_PAY: (i32, i32) = (1, 25);
-/// Outlaw: Arcana from the first star that hits each monster.
+/// Outlaw: Arcana from the first shot that hits each monster.
 pub const OUTLAW_STEAL: i32 = 1;
 
 /// What a card does when a Jester throws it.
@@ -67,7 +67,7 @@ impl Battle {
         let pos = u.pos + vec2(0.0, -14.0);
         play_at(Sfx::CardThrow, u.pos);
         self.projectiles.push(Projectile {
-            kind: ProjKind::Card(card.kind),
+            kind: ProjKind::Card,
             pos,
             dir: (e.pos - pos).normalize_or_zero(),
             speed: 600.0,

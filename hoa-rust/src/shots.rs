@@ -258,7 +258,12 @@ pub fn setup(app: &mut App, name: &str) {
         let (id, later) = id.split_once('+').unwrap_or((id, "0"));
         land(app, id, true, Some(base));
         let b = app.run.as_mut().unwrap().battle.as_mut().unwrap();
-        (0..later.parse().unwrap_or(0)).for_each(|_| b.update(1.0 / 60.0));
+        (0..later.parse().unwrap_or(0)).for_each(|_| {
+            b.update(1.0 / 60.0);
+            if base == CardKind::Jester && !b.enemies.is_empty() && !b.hand.is_empty() {
+                b.discard(0);
+            }
+        });
         return;
     }
     if let Some(id) = name.strip_prefix("fight_") {
@@ -400,6 +405,30 @@ pub fn setup(app: &mut App, name: &str) {
             let b = run.battle.as_mut().unwrap();
             b.hand = [CardKind::Jester, CardKind::Pirate, CardKind::Outlaw, CardKind::Archer].map(Card::new).to_vec();
             app.selected_card = Some(0);
+        }
+        "throw_jest" => {
+            // Open ground: a card in the air and a kill that pays.
+            use crate::battle::*;
+            skip_to_stage(&mut run, 0);
+            app.paused = false;
+            let b = run.battle.as_mut().unwrap();
+            b.arcana = 500;
+            let at = b.map.wells[0];
+            for (i, k) in [CardKind::Jester, CardKind::Pirate, CardKind::Outlaw].into_iter().enumerate() {
+                b.hand = vec![Card::new(CardKind::Jester)];
+                b.play_card(0, at + vec2(60.0, i as f32 * 36.0 - 30.0)).unwrap();
+                b.units.last_mut().unwrap().evolve(k);
+            }
+            b.start();
+            for (i, d) in [vec2(130.0, 0.0), vec2(150.0, 20.0), vec2(330.0, 10.0)].into_iter().enumerate() {
+                let mut e = Enemy::new(9000 + i as u32, EnemyKind::Baby, at + d, 0.0);
+                (e.stun, e.hp) = (99.0, if i == 2 { 24.0 } else { 9.0 });
+                b.enemies.push(e);
+            }
+            b.hand = vec![Card::new(CardKind::Archer)];
+            (0..24).for_each(|_| b.update(1.0 / 60.0));
+            b.discard(0);
+            (0..1).for_each(|_| b.update(1.0 / 60.0));
         }
         "clear_jest" => {
             skip_to_stage(&mut run, 0);
