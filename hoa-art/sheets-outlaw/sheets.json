@@ -55,12 +55,12 @@
      "what": "PROJECTILE: one brass bullet with a pale streak per shot, flying right from the muzzle of the pistol that fired. Leave it out if the game draws its own bullet",
      "start": [
       [
-       181.8,
-       175.5
+       199.7,
+       176.6
       ],
       [
-       169.3,
-       198.2
+       181.4,
+       200.4
       ]
      ],
      "start_per_hit_frame": [
@@ -80,12 +80,12 @@
      "what": "muzzle flash at the end of the pistol that fired, one per shot, no bullet",
      "start": [
       [
-       172.3,
-       175.5
+       190.2,
+       176.6
       ],
       [
-       159.8,
-       198.2
+       171.9,
+       200.4
       ]
      ],
      "start_per_hit_frame": [
@@ -124,8 +124,8 @@
      "pistol": "right",
      "which": "the pistol on the right of the picture at rest; the upper one while firing",
      "muzzle": [
-      172.3,
-      175.5
+      190.2,
+      176.6
      ]
     },
     {
@@ -133,12 +133,12 @@
      "pistol": "left",
      "which": "the pistol on the left of the picture at rest; it flips over and is the lower one while firing",
      "muzzle": [
-      159.8,
-      198.2
+      171.9,
+      200.4
      ]
     }
    ],
-   "notes": "The new cowboy Outlaw, animated from the one still drawing hoa-art/probes/outlaw_v1.png; nothing was redrawn. The body and the two revolvers were cut into three layers. A 16-frame, 0.8 s loop: both pistols swing level to the right (the left one flips over on frame 2), the right pistol fires on frame 4, the left pistol on frame 10, then both go back to the rest pose. Each shot has its own hit frame, muzzle flash and bullet. The eyes are the drawing's own and do not blink; the eyebrows press down while aiming. Recoil feet dust and the thin smoke from each barrel stay in the body sheet. There is no upright effect sheet: nothing in this attack has to stay upright."
+   "notes": "The new cowboy Outlaw, animated from the one still drawing hoa-art/probes/outlaw_v1.png; nothing was redrawn. The pistols are drawn 1.33 times their size in the drawing and sit a little further out so they stay clear of the face and bandana. The body and the two revolvers were cut into three layers. A 16-frame, 0.8 s loop: both pistols swing level to the right (the left one flips over on frame 2), the right pistol fires on frame 4, the left pistol on frame 10, then both go back to the rest pose. Each shot has its own hit frame, muzzle flash and bullet. The eyes are the drawing's own and do not blink; the eyebrows press down while aiming. Recoil feet dust and the thin smoke from each barrel stay in the body sheet. There is no upright effect sheet: nothing in this attack has to stay upright."
   }
  }
 }
