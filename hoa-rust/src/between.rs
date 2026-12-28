@@ -7,7 +7,7 @@ use crate::draw::*;
 use crate::map::*;
 use crate::npc_art::*;
 use crate::progression::*;
-use crate::run::{Phase, Run, Ware};
+use crate::run::{Phase, Run, Visit, Ware};
 use crate::ui;
 use macroquad::prelude::*;
 
@@ -15,7 +15,8 @@ use macroquad::prelude::*;
 /// What a screen wants to say in the toast line.
 pub type Say = Option<String>;
 
-pub fn frame(run: &mut Run, mouse: Vec2, click: bool, time: f32) -> Say {
+/// `deck_open` is set when a shop's deck button is pressed.
+pub fn frame(run: &mut Run, mouse: Vec2, click: bool, time: f32, deck_open: &mut bool) -> Say {
     // The boxes stand on the map; every other screen is a page of his.
     if run.phase == Phase::Stops {
         draw_map();
@@ -28,10 +29,16 @@ pub fn frame(run: &mut Run, mouse: Vec2, click: bool, time: f32) -> Say {
         Phase::Prize | Phase::PactPrize => prize(run, mouse, click),
         Phase::BossArtifact => boss_artifact(run, mouse, click),
         Phase::Stops => stops(run, mouse, click, time),
-        Phase::Visit => visit(run, mouse, click),
+        Phase::Visit => visit(run, mouse, click, deck_open),
         Phase::Battle | Phase::Over => None,
     };
-    artifact_tips(&run.artifacts, strip_origin(run.phase), 13.0, mouse);
+    if run.phase == Phase::Visit && run.visit().is_some_and(|v| v.npc.is_shop()) {
+        for (part, at, r) in shop_strips(&run.artifacts) {
+            artifact_tips(part, at, r, mouse);
+        }
+    } else {
+        artifact_tips(&run.artifacts, strip_origin(run.phase), 13.0, mouse);
+    }
     say
 }
 
@@ -112,7 +119,8 @@ fn deck_grid(run: &Run, mouse: Vec2, click: bool, y0: f32, usable: &dyn Fn(usize
     hit
 }
 
-/// The deck on a page of its own, opened from the pause board and the results.
+/// The deck on a page of its own, opened from the shops, the pause board and
+/// the results.
 /// Returns true when it is closed.
 pub fn deck_page(run: &Run, mouse: Vec2, click: bool) -> bool {
     ui::page();
@@ -123,7 +131,7 @@ pub fn deck_page(run: &Run, mouse: Vec2, click: bool) -> bool {
     on_bar(170.0, 560.0, "Runes stay on a card for the whole run.", 16.0, 606.0);
     let back = button(Rect::new(610.0, 582.0, 150.0, 40.0), "Back", mouse, click, true);
     deck_grid(run, mouse, false, 108.0, &|_| true, false);
-    back || is_key_pressed(KeyCode::Escape)
+    back || is_key_pressed(KeyCode::Escape) || is_key_pressed(KeyCode::D)
 }
 
 /// A choice you can click: frame, icon, name, words. Returns true on click.
@@ -436,51 +444,115 @@ fn stops(run: &mut Run, mouse: Vec2, click: bool, time: f32) -> Say {
 
 // ------------------------------------------------------------ characters
 
-fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
+fn visit(run: &mut Run, mouse: Vec2, click: bool, deck_open: &mut bool) -> Say {
     let Some(v) = run.visit().cloned() else { return None };
-    let mut say = None;
     if run.visits.len() > 1 {
         path_tabs(run, mouse, click);
     } else {
         ui::title(&format!("{}: {}", v.npc.name(), v.npc.trade()), 400.0, 44.0, 27.0);
     }
     portrait(v.npc);
-    artifact_strip(&run.artifacts, strip_origin(run.phase), 13.0);
+    let say = if v.npc.is_shop() { shop(run, &v, mouse, click, deck_open) } else { favour(run, &v, mouse, click) };
+    next_bar(run, mouse, click);
+    say
+}
 
+// The shop's shelf: three rows of three, right of the portrait (change 28).
+const SHELF: Vec2 = Vec2::new(246.0, 56.0);
+const SHELF_COLS: usize = 3;
+const TILE: Vec2 = Vec2::new(174.0, 135.0);
+const TILE_STEP: Vec2 = Vec2::new(184.0, 164.0);
+
+fn shelf_rect(i: usize) -> Rect {
+    let at = SHELF + TILE_STEP * vec2((i % SHELF_COLS) as f32, (i / SHELF_COLS) as f32);
+    Rect::new(at.x, at.y, TILE.x, TILE.y)
+}
+
+/// Your artifacts in the column under a shopkeeper, seven to a row.
+fn shop_strips(list: &[Artifact]) -> impl Iterator<Item = (&[Artifact], Vec2, f32)> {
+    list.chunks(7).enumerate().map(|(row, part)| (part, vec2(30.0, 340.0 + row as f32 * 29.0), 11.5))
+}
+
+/// Nine things for sale. Your deck is behind a button, on a page of its own.
+fn shop(run: &mut Run, v: &Visit, mouse: Vec2, click: bool, deck_open: &mut bool) -> Say {
+    let mut say = None;
+    let mut read = None;
+    let have = |k: CardKind| run.deck.iter().filter(|c| c.kind == k).count();
+    let mut bought = None;
+    for (i, ware) in v.wares.iter().enumerate() {
+        let r = shelf_rect(i);
+        let Some(ware) = ware else {
+            let all = Rect::new(r.x, r.y, r.w, r.h + 24.0);
+            draw_rectangle(all.x, all.y, all.w, all.h, Color::new(0.35, 0.22, 0.10, 0.16));
+            draw_rectangle_lines(all.x, all.y, all.w, all.h, 2.0, Color::new(0.35, 0.22, 0.10, 0.35));
+            text_c("Sold", all.x + all.w / 2.0, all.y + all.h / 2.0 + 6.0, 20.0, WOOD);
+            continue;
+        };
+        let hover = r.contains(mouse);
+        ui::frame(r, hover, false);
+        let c = vec2(r.x + r.w / 2.0, r.y + 36.0);
+        // What the deck would tell you about this one, now that it is put away.
+        let owned = match ware {
+            Ware::Card(k) => {
+                ui::card_icon(*k, c, 52.0);
+                if hover {
+                    read = Some(*k);
+                }
+                let n = have(k.base_form());
+                match (k.is_evolution(), n) {
+                    (true, 0) => format!("no {} yet", k.base_form().name()),
+                    (true, n) => format!("{n} {}{}", k.base_form().name(), if n == 1 { "" } else { "s" }),
+                    (false, 0) => "new".to_string(),
+                    (false, n) => format!("you have {n}"),
+                }
+            }
+            Ware::Artifact(a) => {
+                draw_artifact(*a, c, 23.0);
+                String::new()
+            }
+        };
+        ui::bold_fit(ware.name(), c.x, r.y + 80.0, 18.0, r.w - 20.0, ui::TITLE);
+        text_wrap(ware.text(), c.x, r.y + 96.0, r.w - 18.0, 14.5, INK, false);
+        price_tag(r, ware.price(), run.crystals >= ware.price(), &owned);
+        if hover && click {
+            bought = Some((i, *ware));
+        }
+    }
+    if let Some((i, ware)) = bought {
+        play(Sfx::CardPick);
+        say = Some(if run.buy(i) { format!("You buy the {}", ware.name()) } else { "Not enough crystals".to_string() });
+    }
+
+    // The column on the left: your deck, your artifacts, and the numbers of
+    // the card under the pointer.
+    let b = Rect::new(14.0, 278.0, 220.0, 38.0);
+    let label = format!("Your deck: {} cards", run.deck.len());
+    if button(b, &label, mouse, click, true) || is_key_pressed(KeyCode::D) {
+        *deck_open = true;
+    }
+    for (part, at, r) in shop_strips(&run.artifacts) {
+        artifact_strip(part, at, r);
+    }
+    match read {
+        Some(k) => ui::card_note(&Card::new(k), vec2(124.0, 524.0)),
+        None if v.npc == Npc::Centaur => {
+            text_wrap("Play one on a matching hero in battle. It lasts for the stage, then the card is back in your deck.", 124.0, 466.0, 204.0, 15.0, WOOD, false);
+        }
+        None if v.npc != Npc::Dealer => {
+            text_wrap("Point at a card to read its numbers.", 124.0, 481.0, 204.0, 15.0, WOOD, false);
+        }
+        None => {}
+    }
+    say
+}
+
+/// The old lady and the witch.
+fn favour(run: &mut Run, v: &Visit, mouse: Vec2, click: bool) -> Say {
+    let mut say = None;
+    artifact_strip(&run.artifacts, strip_origin(run.phase), 13.0);
     let mut picking = false;
     let mut header = format!("Your deck ({} cards)", run.deck.len());
     match v.npc {
-        Npc::Trainer | Npc::Mage | Npc::Dealer | Npc::Centaur => {
-            let n = v.wares.len().max(1) as f32;
-            let w = ((534.0 - (n - 1.0) * 10.0) / n).min(168.0);
-            if v.wares.is_empty() {
-                text_c("Nothing left that you don't already own.", 520.0, 160.0, 18.0, INK);
-            }
-            for (i, ware) in v.wares.iter().enumerate() {
-                let r = Rect::new(252.0 + i as f32 * (w + 10.0), 66.0, w, 180.0);
-                let Some(ware) = ware else {
-                    draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.35, 0.22, 0.10, 0.16));
-                    draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, Color::new(0.35, 0.22, 0.10, 0.35));
-                    text_c("Sold", r.x + r.w / 2.0, r.y + r.h / 2.0, 20.0, WOOD);
-                    continue;
-                };
-                let afford = run.crystals >= ware.price();
-                let words = match ware {
-                    Ware::Card(k) => k.blurb(),
-                    Ware::Artifact(a) => a.text(),
-                };
-                if choice(r, ware.name(), words, mouse, click, true, false, |c| match ware {
-                    Ware::Card(k) => ui::card_icon(*k, c, 64.0),
-                    Ware::Artifact(a) => draw_artifact(*a, c, 27.0),
-                }) {
-                    say = Some(if run.buy(i) { format!("You buy the {}", ware.name()) } else { "Not enough crystals".to_string() });
-                }
-                price_tag(r, ware.price(), afford);
-            }
-            if v.npc == Npc::Centaur {
-                text_c("Lasts for the stage. The card is back in your deck for the next one.", 519.0, 294.0, 16.0, INK);
-            }
-        }
         Npc::OldLady => {
             let price = run.remove_price();
             let afford = run.crystals >= price;
@@ -514,7 +586,7 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
                 text_c(&p.reward.text(), r.x + r.w / 2.0, r.y + 187.0, 14.0, INK);
             }
         }
-        Npc::Maiden => {}
+        _ => {}
     }
 
     ui::bold(&header, 16.0, 328.0, 18.0, if picking { ui::RED } else { ui::TITLE });
@@ -533,7 +605,11 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
             say = Some(format!("{name} leaves your deck"));
         }
     }
+    say
+}
 
+/// What comes next, and the button that takes you there.
+fn next_bar(run: &mut Run, mouse: Vec2, click: bool) {
     crystals(run);
     let mut line = format!("Next: stage {} of {}", run.stage + 1, run.stages());
     if let Some(p) = run.pact {
@@ -556,7 +632,6 @@ fn visit(run: &mut Run, mouse: Vec2, click: bool) -> Say {
             }
         }
     }
-    say
 }
 
 /// Everyone on this path along the top. Click one to walk there; you can come
@@ -586,9 +661,12 @@ fn path_tabs(run: &mut Run, mouse: Vec2, click: bool) {
     }
 }
 
-fn price_tag(r: Rect, price: i32, afford: bool) {
+/// The price under a ware, with a word on its right side about what you own.
+fn price_tag(r: Rect, price: i32, afford: bool, owned: &str) {
     let b = Rect::new(r.x, r.y + r.h + 2.0, r.w, 22.0);
     ui::plaque(b, "", None, vec2(-1.0, -1.0), false, true);
-    gem(vec2(b.x + b.w / 2.0 - 20.0, b.y + 11.0), 8.0, Color::new(0.6, 0.9, 1.0, 1.0));
-    ui::bold(&price.to_string(), b.x + b.w / 2.0 - 7.0, b.y + 17.0, 17.0, if afford { INK } else { ui::RED });
+    let x = if owned.is_empty() { b.x + b.w / 2.0 } else { b.x + 38.0 };
+    text(owned, b.x + b.w - 12.0 - ui::width(owned, 14.0), b.y + 16.0, 14.0, WOOD);
+    gem(vec2(x - 20.0, b.y + 11.0), 8.0, Color::new(0.6, 0.9, 1.0, 1.0));
+    ui::bold(&price.to_string(), x - 7.0, b.y + 17.0, 17.0, if afford { INK } else { ui::RED });
 }

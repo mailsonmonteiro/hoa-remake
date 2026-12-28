@@ -9,12 +9,12 @@ use crate::stages;
 use crate::{App, Screen};
 use macroquad::prelude::*;
 
-pub const NAMES: [&str; 43] = [
+pub const NAMES: [&str; 44] = [
     "title", "help", "ready", "battle", "battle_spell", "pause", "pause_field", "deck", "deck_long", "clear", "lose", "results_lost",
     "evolved_0", "evolved_1", "evolved_2", "evolved_3", "evolved_4", "evolved_5", "evolved_6", "evolved_7",
     "level_hero", "level_summoner", "evolve", "discard",
     "maiden", "prize", "prize_rune", "boss_artifact", "maiden_later", "stops_a", "stops_b", "trainer", "centaur", "mage",
-    "dealer", "witch", "path_a", "path_b", "oldlady", "boss3", "boss6", "boss9", "results",
+    "dealer", "dealer_late", "witch", "path_a", "path_b", "oldlady", "boss3", "boss6", "boss9", "results",
 ];
 
 /// The pictures to take: all of NAMES, or those named in $HOA_SHOT, separated
@@ -178,6 +178,11 @@ fn boss(run: &mut Run, stage: usize) {
     }
 }
 
+/// Keep the first screen open for real clicks instead of taking pictures.
+pub fn stay() -> bool {
+    std::env::var_os("HOA_STAY").is_some()
+}
+
 /// Where the pointer is in a picture, when that shows something.
 pub fn mouse(name: &str) -> Option<Vec2> {
     match name {
@@ -189,6 +194,9 @@ pub fn mouse(name: &str) -> Option<Vec2> {
         "stops_a" => Some(vec2(660.0, 400.0)),
         "prize" => Some(vec2(330.0, 160.0)),
         "level_hero" => Some(vec2(200.0, 80.0)),
+        "trainer" => Some(vec2(700.0, 120.0)),
+        "dealer_late" => Some(vec2(58.0, 340.0)),
+        "mage" | "dealer" | "centaur" | "path_a" => Some(vec2(-9.0, -9.0)),
         _ => None,
     }
 }
@@ -438,6 +446,13 @@ pub fn setup(app: &mut App, name: &str) {
         }
         "mage" => visit(&mut run, Npc::Mage),
         "dealer" => visit(&mut run, Npc::Dealer),
+        // Few artifacts left to sell, many in hand, two places sold.
+        "dealer_late" => {
+            run.artifacts = COMMON[..5].iter().copied().chain([Artifact::RoyalJelly, Artifact::WarHorn, Artifact::KingsCrown]).collect();
+            visit(&mut run, Npc::Dealer);
+            run.crystals = 260;
+            assert!(run.buy(1) && run.buy(7));
+        }
         "witch" => {
             visit(&mut run, Npc::Witch);
             run.seal_pact(Some(1));

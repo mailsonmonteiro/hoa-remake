@@ -275,7 +275,7 @@ fn who_sells_what() {
             run.visits[i].wares.iter().map(|w| if let Some(crate::run::Ware::Card(k)) = w { *k } else { panic!() }).collect()
         };
         let (t, c) = (cards(0), cards(1));
-        assert_eq!((t.len(), c.len()), (TRAINER_SHOWS, CENTAUR_SHOWS));
+        assert_eq!((t.len(), c.len()), (SHOP_SHOWS, SHOP_SHOWS));
         seen_trainer.extend(t.iter().map(|k| k.name()));
         if seed % 2 == 0 {
             // Deck: Mage and Alchemist, so exactly these three fit.

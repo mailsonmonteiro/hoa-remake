@@ -5,7 +5,7 @@ use crate::battle::{Battle, Outcome};
 use crate::data::*;
 use crate::progression::*;
 use crate::rng::Rng;
-use crate::run::{Phase, Run, Ware};
+use crate::run::{Phase, Run, Visit, Ware};
 use crate::map::*;
 use crate::stages::{self, StageMap};
 use macroquad::prelude::{Vec2, vec2};
@@ -35,6 +35,44 @@ struct Skill {
     brew: Brew,
     /// The same for the Jester line (change 27).
     jest: Brew,
+    /// The shelves it finds (change 28), and what it reaches for first.
+    shelf: Shelf,
+    pick: Pick,
+}
+
+/// `Before`: 4 heroes at the Trainer and 3 things at the others, never two
+/// alike, as the shops were before change 28.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Shelf {
+    Before,
+    Nine,
+}
+
+/// What the bot buys first. At Chiron's it always goes by its own list.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Pick {
+    /// Whatever its eye falls on.
+    Any,
+    /// The most useful first, by WORTH.
+    Best,
+    /// This one first, to measure what it is worth.
+    First(Ware),
+}
+
+/// Which of a visit's wares were there before change 28.
+fn shelf_before(run: &Run, v: &Visit, rng: &mut Rng) -> Vec<usize> {
+    let mut all: Vec<usize> = (0..v.wares.len()).filter(|&i| !v.wares[..i].contains(&v.wares[i])).collect();
+    rng.shuffle(&mut all);
+    match v.npc {
+        Npc::Dealer => all.retain(|&i| matches!(v.wares[i], Some(Ware::Artifact(_)))),
+        Npc::Centaur => all.sort_by_key(|&i| match v.wares[i] {
+            Some(Ware::Card(k)) => !run.deck.iter().any(|c| c.kind == k.base_form()),
+            _ => true,
+        }),
+        _ => {}
+    }
+    all.truncate(if v.npc == Npc::Trainer { 4 } else { 3 });
+    all
 }
 
 impl Skill {
@@ -83,7 +121,7 @@ fn hurts(k: crate::battle::UnitKind, dmg: f32, delay: f32) -> f32 {
     per_blow.max(0.0) / (delay + 0.483)
 }
 
-const FULL: Skill = Skill { levels: Levels::Keen, discard: true, brew: Brew::Any, jest: Brew::Any };
+const FULL: Skill = Skill { levels: Levels::Keen, discard: true, brew: Brew::Any, jest: Brew::Any, shelf: Shelf::Nine, pick: Pick::Any };
 
 /// Swaps the least useful card while better ones are still in the deck.
 fn bot_discard(b: &mut Battle) {
@@ -285,6 +323,18 @@ enum Style {
     Random,
 }
 
+/// The Trainer's, the Mage's and the Dealer's goods, the most useful first, as
+/// `shop_worth` found them on 2026-12-28 (1,000 runs each).
+const WORTH: [Ware; 19] = {
+    use Artifact::*;
+    use CardKind::*;
+    use Ware::{Artifact as A, Card as C};
+    [
+        C(Warrior), C(CardKind::Alchemist), A(HawkCharm), A(OakShield), A(WarBanner), A(SwiftDeck), A(FullChalice), C(Curse), C(Cleric),
+        A(MoneyPouch), A(ThornCrown), C(Thunder), A(WarmHearth), A(DeepWells), C(Archer), C(Jester), A(GraveCoin), A(StormFlask), C(Mage),
+    ]
+};
+
 fn best_fighter(run: &Run, fits: impl Fn(&Card) -> bool) -> Option<usize> {
     (0..run.deck.len())
         .filter(|&d| fits(&run.deck[d]))
@@ -371,7 +421,16 @@ fn between(run: &mut Run, style: Style, skill: Skill, rng: &mut Rng) {
                 run.go_to(i);
                 let v = run.visit().cloned().unwrap();
                 if style != Style::Miser {
-                    let mut wares: Vec<usize> = (0..v.wares.len()).collect();
+                    let mut wares: Vec<usize> = match skill.shelf {
+                        Shelf::Nine => (0..v.wares.len()).collect(),
+                        Shelf::Before => shelf_before(run, &v, rng),
+                    };
+                    rng.shuffle(&mut wares);
+                    match skill.pick {
+                        Pick::Any => {}
+                        Pick::Best => wares.sort_by_key(|&i| WORTH.iter().position(|w| Some(*w) == v.wares[i]).unwrap_or(99)),
+                        Pick::First(w) => wares.sort_by_key(|&i| v.wares[i] != Some(w)),
+                    }
                     if v.npc == Npc::Centaur && style == Style::Sensible {
                         // The Barbarian hits hardest.
                         use CardKind::*;
@@ -895,14 +954,88 @@ fn chiron_sells_evolution_cards() {
     run.take_route(0);
     run.crystals = EVOLVE_PRICE;
     let n = run.deck.len();
-    // The starting deck has no Alchemist or Jester, so he shows the other three.
+    // The starting deck has no Alchemist or Jester, so the other three come
+    // first, and once more when all seven are out.
     let shows: Vec<CardKind> = run.visit().unwrap().wares.iter().map(|w| if let Some(Ware::Card(k)) = w { *k } else { panic!() }).collect();
-    assert_eq!(shows.len(), CENTAUR_SHOWS);
-    assert!(shows.iter().all(|k| k.is_evolution() && !matches!(k.base_form(), CardKind::Alchemist | CardKind::Jester)), "{shows:?}");
+    assert_eq!(shows.len(), SHOP_SHOWS);
+    let alien = |k: &CardKind| matches!(k.base_form(), CardKind::Alchemist | CardKind::Jester);
+    assert!(shows.iter().all(|k| k.is_evolution()), "{shows:?}");
+    assert!(!shows[..3].iter().any(alien) && shows[3..7].iter().all(alien) && !shows[7..].iter().any(alien), "{shows:?}");
     let i = shows.iter().position(|k| *k == CardKind::Barbarian).unwrap();
     assert!(run.buy(i));
     assert_eq!((run.crystals, run.deck.len(), run.deck[n].kind), (0, n + 1, CardKind::Barbarian));
     assert!(!run.buy((i + 1) % 3), "no crystals left");
+}
+
+/// Change 28: nine places, every different thing before a second copy, and
+/// longer lists fill the shelf by themselves.
+#[test]
+fn every_shop_has_nine_things() {
+    let unlike = |v: &[Option<Ware>]| (0..v.len()).filter(|&i| !v[..i].contains(&v[i])).count();
+    for seed in 0..60 {
+        for (npc, kinds) in [(Npc::Trainer, TRAINER_CARDS.len()), (Npc::Mage, MAGE_CARDS.len()), (Npc::Centaur, CENTAUR_CARDS.len()), (Npc::Dealer, COMMON.len())] {
+            let mut run = Run::new(seed);
+            // From no artifacts to all of them.
+            run.artifacts = COMMON[..(seed as usize) % (COMMON.len() + 1)].to_vec();
+            run.take_path(0);
+            run.battle.as_mut().unwrap().outcome = Some(Outcome::Won);
+            run.finish_stage();
+            run.skip_prize();
+            run.routes[0].npcs = vec![npc];
+            run.take_route(0);
+            let wares = run.visit().unwrap().wares.clone();
+            assert!(npc.is_shop() && wares.len() == SHOP_SHOWS, "{npc:?}: {wares:?}");
+            assert_eq!(unlike(&wares), kinds.min(SHOP_SHOWS), "{npc:?}: {wares:?}");
+            if npc == Npc::Dealer {
+                let old = run.artifacts.clone();
+                let sold = wares.iter().filter(|w| matches!(w, Some(Ware::Artifact(a)) if !old.contains(a))).count();
+                assert_eq!(sold, (COMMON.len() - old.len()).min(SHOP_SHOWS), "artifacts before cards, none you own");
+            }
+        }
+    }
+    // A long list, as the spells will be: nine different ones, others next time.
+    let (long, mut rng): (Vec<u32>, _) = ((0..40).collect(), Rng::new(3));
+    let mut seen = std::collections::HashSet::new();
+    for _ in 0..60 {
+        let mut v = stock(&long, SHOP_SHOWS, |n| *n >= 38, &mut rng);
+        assert!(v[..2] == [38, 39] && v.len() == SHOP_SHOWS, "wanted ones always come, and first");
+        seen.extend(v.iter().copied());
+        v.dedup();
+        assert_eq!(v.len(), SHOP_SHOWS);
+    }
+    assert_eq!(seen.len(), long.len(), "everything comes up");
+}
+
+/// What it is worth to buy one thing before all others.
+/// `HOA_RUNS=1000 cargo test --release -- --ignored --nocapture shop_worth`
+#[test]
+#[ignore]
+fn shop_worth() {
+    let n = std::env::var("HOA_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
+    let one = std::env::var("HOA_WANT").ok();
+    let cards = [TRAINER_CARDS, MAGE_CARDS].concat().into_iter().map(Ware::Card);
+    for w in cards.chain(COMMON.into_iter().map(Ware::Artifact)) {
+        if one.as_deref().is_none_or(|o| o.split(',').any(|o| o == w.name())) {
+            bot_table(Style::Sensible, Skill { pick: Pick::First(w), ..FULL }, n);
+        }
+    }
+}
+
+/// Shops with 3 or 4 offers against shops with 9 (change 28), for a bot that
+/// buys whatever and one that buys the best first. `HOA_SHOP=0` to `3` runs one.
+/// `HOA_RUNS=2000 cargo test --release -- --ignored --nocapture shops_compared`
+#[test]
+#[ignore]
+fn shops_compared() {
+    let n = std::env::var("HOA_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
+    let one: Option<usize> = std::env::var("HOA_SHOP").ok().and_then(|v| v.parse().ok());
+    for (i, (pick, shelf)) in
+        [(Pick::Any, Shelf::Before), (Pick::Any, Shelf::Nine), (Pick::Best, Shelf::Before), (Pick::Best, Shelf::Nine)].into_iter().enumerate()
+    {
+        if one.is_none_or(|o| o == i) {
+            bot_table(Style::Sensible, Skill { shelf, pick, ..FULL }, n);
+        }
+    }
 }
 
 /// How strong the Alchemist line is, against the same bot without it.

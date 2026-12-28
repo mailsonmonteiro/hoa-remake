@@ -265,7 +265,8 @@ async fn main() {
             if shot.1 == 0 {
                 shots::setup(&mut app, &names[shot.0]);
             }
-            shot.1 += 1;
+            // $HOA_STAY keeps the first one open, to try it by hand.
+            shot.1 += if shot.1 > 0 && shots::stay() { 0 } else { 1 };
         }
         let scale = f32::min(screen_width() / VIEW_W, screen_height() / VIEW_H);
         let ox = (screen_width() - VIEW_W * scale) * 0.5;
@@ -273,7 +274,7 @@ async fn main() {
         let (mx, my) = mouse_position();
         let mouse = vec2((mx - ox) / scale, (my - oy) / scale);
         #[cfg(all(feature = "shots", not(target_arch = "wasm32")))]
-        let mouse = shots::mouse(&names[shot.0]).unwrap_or(mouse);
+        let mouse = shots::mouse(&names[shot.0]).filter(|_| !shots::stay()).unwrap_or(mouse);
         let click = is_mouse_button_pressed(MouseButton::Left);
         let rclick = is_mouse_button_pressed(MouseButton::Right);
         let in_battle = app.screen == Screen::Play && !app.deck_open && app.run.as_ref().is_some_and(|r| r.phase == Phase::Battle);
@@ -460,11 +461,16 @@ fn play_screen(app: &mut App, mouse: Vec2, click: bool, rclick: bool, dt: f32) {
     let click = click && !fresh;
     if app.deck_open {
         app.deck_open = !between::deck_page(run, mouse, click);
+        // Its Back button lies over a shop's Start stage: a double click on
+        // one shouldn't press the other.
+        if !app.deck_open {
+            app.phase_seen = Some(((run.phase, run.at), app.time));
+        }
         return;
     }
     if run.phase == Phase::Battle {
         battle_frame(app, mouse, click, rclick, dt);
-    } else if let Some(say) = between::frame(run, mouse, click, app.time) {
+    } else if let Some(say) = between::frame(run, mouse, click, app.time, &mut app.deck_open) {
         app.toast = Some((say, 2.0));
     }
 }

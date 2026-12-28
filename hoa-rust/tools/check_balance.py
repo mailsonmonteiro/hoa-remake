@@ -135,8 +135,8 @@ for label, want, got in [
 ]:
     if [float(x) for x in want] != got:
         bad.append(f"{label}: yaml {want} vs build {got}")
-check("Trainer shows", ch["trainer"]["shows"], const("TRAINER_SHOWS"))
-check("Chiron shows", ch["centaur"]["shows"], const("CENTAUR_SHOWS"))
+for who in ("trainer", "mage", "centaur", "dealer"):
+    check(f"{who} shows", ch[who]["shows"], const("SHOP_SHOWS"))
 m = re.search(r"const PRIZE_CARDS: \[CardKind; \d+\] = \[(.*?)\];", pg, re.S)
 if sorted(re.findall(r"CardKind::(\w+)", m.group(1))) != sorted(p["prizes"]["cards"]):
     bad.append("prize cards differ")

@@ -430,7 +430,8 @@ This file only covers the remake's changes.
     half the damage. Before, it was one shot. Damage per attack, wait, range
     and Arcana stolen are the same. Curse still counts once an attack, and the
     second shot is lost if its monster is already dead.
-- The Trainer still shows 4 cards, now out of 6, and Chiron 3, now out of 7.
+- The Trainer still shows 4 cards, now out of 6, and Chiron 3, now out of 7
+  (nine each since change 28).
 - Every number is a starting guess (START in hoa_balance.yaml, under
   progression.jester_line). The test bot wins 63.2% of runs without the line,
   62.2% taking it like any other hero, 64.3% favoring it, 59.9% with Pirates
@@ -444,6 +445,28 @@ This file only covers the remake's changes.
   tools/import_sheets.py --add and tools/import_ui.py.
 - Code: src/jester.rs, src/jester_art.rs, src/data.rs, src/battle.rs,
   src/run.rs. Tests: src/jester_tests.rs, src/sim_tests.rs.
+
+### 28. Nine things in every shop (2026-12-28)
+- Original: one shop with 5 random offers, Lock and Reroll.
+- Remake: the Trainer, the Mage, Chiron and the Dealer each have nine places,
+  three rows of three (the designer's number). They showed 4, 3, 3 and 3.
+- Every different thing comes once, then second copies by chance (START).
+  Chiron puts those that fit your heroes first. An artifact is never sold
+  twice, so when the Dealer has fewer than nine left, hero and spell cards
+  take the empty places.
+- Prices are unchanged.
+- A longer list fills the places by itself, dealt by chance: a new card,
+  spell or artifact only has to join its list in src/progression.rs.
+- The deck no longer takes up half of these screens. A button (or D) opens it
+  on a page of its own. Each card says how many of it you have, an evolution
+  how many heroes it fits, and the card under the pointer shows its numbers.
+  The Old lady and the Witch look as before.
+- The test bot, 2,000 runs each: buying the most useful thing first it wins
+  75.4%, against 71.1% with the smaller shops. Buying whatever comes it wins
+  59.8%, against 64.8%. So more choice pays for those who choose well.
+- Code: `stock` and `SHOP_SHOWS` in src/progression.rs, `meet` in src/run.rs,
+  `shop` in src/between.rs. Tests: `every_shop_has_nine_things`,
+  `shops_compared`, `shop_worth`.
 
 Changes 5 to 15: the numbers the designer didn't set are starting values, marked
 START in hoa-source/hoa_balance.yaml under `progression`. Characters

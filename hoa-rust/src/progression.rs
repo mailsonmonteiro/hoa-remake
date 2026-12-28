@@ -266,6 +266,11 @@ impl Npc {
         }
     }
 
+    /// Those with SHOP_SHOWS things to sell.
+    pub fn is_shop(self) -> bool {
+        matches!(self, Npc::Trainer | Npc::Centaur | Npc::Mage | Npc::Dealer)
+    }
+
     /// Two or three words for the map box.
     pub fn trade(self) -> &'static str {
         match self {
@@ -305,11 +310,30 @@ pub fn card_price(k: CardKind) -> i32 {
     }
 }
 
-pub const TRAINER_CARDS: [CardKind; 6] =
-    [CardKind::Archer, CardKind::Warrior, CardKind::Mage, CardKind::Alchemist, CardKind::Jester, CardKind::Cleric];
-/// REMAKE CHANGE 26: how many of them he shows per visit (START).
-pub const TRAINER_SHOWS: usize = 4;
-pub const CENTAUR_CARDS: [CardKind; 7] = [
+/// REMAKE CHANGE 28 (the designer's number): places in every shop. A new card or
+/// artifact only has to join one of the lists below (or COMMON) to be sold.
+pub const SHOP_SHOWS: usize = 9;
+
+/// Goods for `places` places: every different one once, then second copies, and
+/// so on (START). When there are more than fit, those `wanted` go first and the
+/// rest is chance. Each round keeps the order of `goods`, wanted ones first.
+pub fn stock<T: Copy>(goods: &[T], places: usize, wanted: impl Fn(&T) -> bool, rng: &mut Rng) -> Vec<T> {
+    let mut out = Vec::new();
+    while !goods.is_empty() && out.len() < places {
+        let mut v: Vec<usize> = (0..goods.len()).collect();
+        rng.shuffle(&mut v);
+        v.sort_by_key(|&i| !wanted(&goods[i]));
+        v.truncate(places - out.len());
+        v.sort_by_key(|&i| (!wanted(&goods[i]), i));
+        out.extend(v.into_iter().map(|i| goods[i]));
+    }
+    out
+}
+
+pub const TRAINER_CARDS: &[CardKind] =
+    &[CardKind::Archer, CardKind::Warrior, CardKind::Mage, CardKind::Alchemist, CardKind::Jester, CardKind::Cleric];
+/// Chiron puts those that fit your deck first.
+pub const CENTAUR_CARDS: &[CardKind] = &[
     CardKind::Hunter,
     CardKind::Barbarian,
     CardKind::FireMage,
@@ -318,10 +342,8 @@ pub const CENTAUR_CARDS: [CardKind; 7] = [
     CardKind::Pirate,
     CardKind::Outlaw,
 ];
-/// REMAKE CHANGE 26: Chiron shows this many, those that fit your deck first (START).
-pub const CENTAUR_SHOWS: usize = 3;
-pub const MAGE_CARDS: [CardKind; 5] =
-    [CardKind::Thunder, CardKind::Cure, CardKind::Endurance, CardKind::Curse, CardKind::EagleEyes];
+pub const MAGE_CARDS: &[CardKind] =
+    &[CardKind::Thunder, CardKind::Cure, CardKind::Endurance, CardKind::Curse, CardKind::EagleEyes];
 
 // ---------------------------------------------------------------- prizes
 

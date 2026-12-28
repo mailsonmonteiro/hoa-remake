@@ -177,6 +177,13 @@ remake_changes:
       original: "drawn but never coded"
       remake: "a sixth base card and its two evolutions. Random blows, discarded cards become weapons, kills that pay crystals, shots that steal Arcana. The Trainer still shows 4 cards, now of 6, and Chiron 3, now of 7."
       code: hoa-rust src/jester.rs, src/data.rs, src/progression.rs, src/run.rs
+    - id: 28
+      date: 2026-12-28
+      name: Nine things in every shop
+      where: progression.characters
+      original: "one shop with 5 random offers, Lock and Reroll"
+      remake: "the Trainer, the Mage, Chiron and the Dealer each have 9 places (they showed 4, 3, 3 and 3). Prices are the same. The deck is behind a button on these screens."
+      code: hoa-rust src/progression.rs SHOP_SHOWS, stock; src/run.rs meet; src/between.rs shop
   choices_where_the_original_was_unclear:
     # Made by the remake before the change log started; values are what the build uses.
     - {id: stage_8, where: run_structure.stages, value: "stage 8 added, wave_tiers [22, 28, 34, 40, 46]; scored on crystals (run length: see change 5)"}
@@ -253,11 +260,12 @@ progression:  # REMAKE, all of it (changes 5 to 10).
     tier_shift_per_box: 2  # START: each box rolls its own waves, up to this many wave tiers lower or higher, all different
     centaur_wait: 2  # START: after this many stops in a row without him, the centaur is in one of the boxes
   characters:
-    trainer: {shows: 4, Archer: 120, Warrior: 120, Mage: 120, Alchemist: 120, Jester: 120, Cleric: 80}  # original prices; START: Cleric, Alchemist, Jester (change 27), how many he shows (change 26)
-    mage: {shows: 3, Thunder: 120, Cure: 40, Endurance: 40, Curse: 40, Eagle Eyes: 30}  # original prices; START: Cure, Eagle Eyes
+    shelf_rule: "each shop has 9 places (change 28, the designer's number). START, how they fill: every different thing once, then second copies by chance. A list longer than 9 is dealt by chance. The Dealer has no second copies: when fewer than 9 artifacts are left, hero and spell cards take the empty places at their usual prices."
+    trainer: {shows: 9, Archer: 120, Warrior: 120, Mage: 120, Alchemist: 120, Jester: 120, Cleric: 80}  # original prices; START: Cleric, Alchemist, Jester (change 27)
+    mage: {shows: 9, Thunder: 120, Cure: 40, Endurance: 40, Curse: 40, Eagle Eyes: 30}  # original prices; START: Cure, Eagle Eyes
     centaur:
-      sells: "evolution cards, no two alike; first those that fit the heroes in the deck"  # REMAKE changes 14 and 26
-      shows: 3  # START, change 26
+      sells: "evolution cards; first those that fit the heroes in the deck"  # REMAKE changes 14, 26 and 28
+      shows: 9  # change 28
       price: 120  # START, change 14: crystals per card (200 when it changed a deck card for good)
       play_cost_arcana: 10  # START, change 14. The test bot wins 41% at 10, 23% at 20, 6% at 50 (45% before change 14)
       play_rule: "on a hero of the class it comes from, in the field; the card then goes until the next stage. With no matching hero it stays in the hand. Never in the opening hand."
@@ -270,8 +278,9 @@ progression:  # REMAKE, all of it (changes 5 to 10).
         - {from: Alchemist, to: Necromancer, code: Necromancer, hp: 90, damage: 20, delay_s: 1.5, range: 130, regen: 0}  # START, change 26
         - {from: Jester, to: Pirate, code: Pirate, hp: 120, damage: 28, delay_s: 1.5, range: 140, regen: 0}  # START, change 27
         - {from: Jester, to: Outlaw, code: Outlaw, hp: 90, damage: 17, delay_s: 0.7, range: 190, regen: 0}  # START, change 27
-    dealer: {shows: 3, sells: "artifacts not owned yet"}  # name still to pick
+    dealer: {shows: 9, sells: "artifacts not owned yet, then hero and spell cards"}  # name still to pick
     old_lady: {price: 30, rises_by: 20}  # START: per spell removed in the run
+    bot_check: "Test bot, 2,000 runs each on the 15 stages. Buying the most useful thing first: 71.1% won with the old shops, 75.4% with 9 places. Buying whatever comes: 64.8% and 59.8%. The bots of the earlier checks bought in the order shown, so those figures aren't comparable."
   jester_line:  # REMAKE change 27. START: every number.
     Jester:
       {code: Jester, arcana: 40, hp: 80, damage: 9, delay_s: 1.0, range: 80, regen: 0}

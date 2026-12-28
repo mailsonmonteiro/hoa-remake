@@ -72,6 +72,12 @@ impl Ware {
             Ware::Artifact(a) => a.name(),
         }
     }
+    pub fn text(self) -> &'static str {
+        match self {
+            Ware::Card(k) => k.blurb(),
+            Ware::Artifact(a) => a.text(),
+        }
+    }
 }
 
 /// The character you walked to.
@@ -470,27 +476,23 @@ impl Run {
     /// Rolls what a character has to offer.
     fn meet(&mut self, npc: Npc) -> Visit {
         let last = self.last_stage();
+        let cards = |v: Vec<CardKind>| v.into_iter().map(|k| Some(Ware::Card(k))).collect::<Vec<_>>();
         let mut visit = Visit { npc, seen: false, wares: Vec::new(), pacts: Vec::new() };
         match npc {
             Npc::Trainer => {
-                // Shown in their usual order, one or more left out by chance.
-                let mut v: Vec<usize> = (0..TRAINER_CARDS.len()).collect();
-                self.rng.shuffle(&mut v);
-                v.truncate(TRAINER_SHOWS);
-                v.sort();
-                visit.wares = v.into_iter().map(|i| Some(Ware::Card(TRAINER_CARDS[i]))).collect();
+                visit.wares = cards(stock(TRAINER_CARDS, SHOP_SHOWS, |_| true, &mut self.rng));
             }
             Npc::Mage => {
-                let mut v = MAGE_CARDS.to_vec();
-                self.rng.shuffle(&mut v);
-                visit.wares = v.into_iter().take(3).map(|k| Some(Ware::Card(k))).collect();
+                visit.wares = cards(stock(MAGE_CARDS, SHOP_SHOWS, |_| true, &mut self.rng));
             }
             Npc::Dealer => {
-                visit.wares = fresh_artifacts(&self.artifacts, &mut self.rng)
-                    .into_iter()
-                    .take(3)
-                    .map(|a| Some(Ware::Artifact(a)))
-                    .collect()
+                // An artifact is never sold twice. When too few are left, hero
+                // and spell cards take the empty places.
+                let new: Vec<Artifact> = COMMON.iter().copied().filter(|a| !self.artifacts.contains(a)).collect();
+                let new = stock(&new, SHOP_SHOWS.min(new.len()), |_| true, &mut self.rng);
+                let rest = SHOP_SHOWS - new.len();
+                visit.wares = new.into_iter().map(|a| Some(Ware::Artifact(a))).collect();
+                visit.wares.extend(cards(stock(&[TRAINER_CARDS, MAGE_CARDS].concat(), rest, |_| true, &mut self.rng)));
             }
             Npc::Witch => {
                 let mut curses = Curse::ALL.to_vec();
@@ -506,11 +508,8 @@ impl Run {
                     .collect();
             }
             Npc::Centaur => {
-                let mut v = CENTAUR_CARDS.to_vec();
-                self.rng.shuffle(&mut v);
                 let fits = |k: &CardKind| self.deck.iter().any(|c| c.kind == k.base_form());
-                v.sort_by_key(|k| !fits(k));
-                visit.wares = v.into_iter().take(CENTAUR_SHOWS).map(|k| Some(Ware::Card(k))).collect();
+                visit.wares = cards(stock(CENTAUR_CARDS, SHOP_SHOWS, fits, &mut self.rng));
             }
             Npc::OldLady | Npc::Maiden => {}
         }
